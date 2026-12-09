@@ -42,7 +42,7 @@ async function Content() {
           <StatCard label="전체 매출" value={formatKRW(s.total.amount)} />
         </div>
       </section>
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[repeat(2,minmax(0,1fr))]">
         <Panel title="최근 견적" action={<RowLink href="/admin/quotes">전체 보기</RowLink>}>
           {s.recentQuotes.length === 0 ? (
             <p className="text-sm text-sub">견적이 없습니다.</p>

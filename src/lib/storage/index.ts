@@ -127,7 +127,8 @@ function createSupabaseStorage(baseUrl: string, serviceKey: string, bucket: stri
 
 // ───────────────────────── 로컬 디스크 (개발용) ─────────────────────────
 
-export const LOCAL_STORAGE_ROOT = resolve(/*turbopackIgnore: true*/ process.cwd(), ".storage");
+// LOCAL_STORAGE_DIR: 테스트(E2E)용 별도 폴더 지정 — 기본 .storage
+export const LOCAL_STORAGE_ROOT = resolve(/*turbopackIgnore: true*/ process.cwd(), process.env.LOCAL_STORAGE_DIR || ".storage");
 
 export function localPathOf(key: string, root = LOCAL_STORAGE_ROOT) {
   assertValidStorageKey(key);
@@ -215,7 +216,11 @@ export function isServiceKeyFormat(key: string): boolean {
 }
 
 let warned = false;
+/** STORAGE_DRIVER=local: 키가 있어도 로컬 디스크 사용 (E2E 테스트가 운영 버킷을 건드리지 않도록) */
+const forceLocal = () => process.env.STORAGE_DRIVER === "local";
+
 function supabaseConfig() {
+  if (forceLocal()) return null;
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   const bucket = process.env.SUPABASE_STORAGE_BUCKET || "townart-private";
@@ -231,7 +236,7 @@ function supabaseConfig() {
 
 /** 업로드 가능 여부 — 운영에서 Supabase 키가 없으면 업로드 UI 를 숨긴다 */
 export function isStorageAvailable(): boolean {
-  return Boolean(supabaseConfig()) || process.env.NODE_ENV !== "production";
+  return forceLocal() || Boolean(supabaseConfig()) || process.env.NODE_ENV !== "production";
 }
 
 const drivers: Partial<Record<BucketKind, StorageDriver>> = {};
@@ -242,10 +247,19 @@ export function getStorage(kind: BucketKind = "private"): StorageDriver {
   const sb = supabaseConfig();
   let driver: StorageDriver;
   if (sb) driver = createSupabaseStorage(sb.url, sb.key, kind === "public" ? sb.publicBucket : sb.bucket);
-  else if (process.env.NODE_ENV !== "production") driver = createLocalStorage();
+  else if (forceLocal() || process.env.NODE_ENV !== "production") driver = createLocalStorage();
   else throw new Error("파일 저장소가 설정되지 않았습니다.");
   drivers[kind] = driver;
   return driver;
+}
+
+/** 로컬 디스크 저장소를 쓰는 중인지 (설정이 없으면 false — 오류를 내지 않음). 로컬 전용 Route Handler 용 */
+export function isLocalStorageActive(kind: BucketKind = "private"): boolean {
+  try {
+    return getStorage(kind).kind === "local";
+  } catch {
+    return false;
+  }
 }
 
 /** next/image 원격 이미지 허용용 — 공개 버킷 URL 접두사 */

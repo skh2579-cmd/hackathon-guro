@@ -90,7 +90,7 @@ export function PortfolioManager({ items, uploadsEnabled }: { items: PortfolioRo
   };
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[1fr_420px]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <p className="text-sm text-sub">{items.length}개 · 표시 순서(작은 숫자 먼저)</p>

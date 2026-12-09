@@ -5,7 +5,8 @@
 Next.js 16 (App Router) · TypeScript · Tailwind CSS v4 · Prisma 7 · Supabase PostgreSQL · Supabase Storage · Better Auth · Fabric.js
 
 - 개발 명세서: [spec.md](spec.md)
-- 진행 현황: PHASE 1 (초기 설정), PHASE 2 (홈페이지 디자인), PHASE 3 (DESIGN STUDIO), PHASE 4 (데이터베이스), PHASE 5 (견적·고객 시스템), PHASE 6 (관리자 시스템) 완료
+- 진행 현황: PHASE 1 (초기 설정), PHASE 2 (홈페이지 디자인), PHASE 3 (DESIGN STUDIO), PHASE 4 (데이터베이스), PHASE 5 (견적·고객 시스템), PHASE 6 (관리자 시스템), PHASE 7 (통합 테스트) 완료
+- 테스트 보고서: [docs/test-report.md](docs/test-report.md)
 - 테스트용 샘플 이미지: `public/images/sample/` (실제 작업물 아님, 화면에 SAMPLE 표시). 실제 사진이 준비되면 교체
 
 ## 시작하기
@@ -28,6 +29,10 @@ npm run dev                 # http://localhost:3000
 | `npm run dev` | 개발 서버 |
 | `npm run build` | Prisma Client 생성 + 프로덕션 빌드 |
 | `npm test` | 단위 테스트 + DB 연동 테스트 (DB 테스트는 임시 스키마 `test_*` 를 만들어 실행 후 삭제 — 운영 데이터 무관) |
+| `npm run test:e2e` | E2E 브라우저 테스트 (Playwright + Edge). 임시 스키마·로컬 저장소·별도 빌드 서버(포트 3100)에서 실행 — 운영 데이터 무관. `-- --no-build` 로 빌드 재사용 |
+| `npm run test:security` | RLS 접근 차단 · 브라우저 코드 비밀값 점검 |
+| `npm run storage:check` | 실제 Supabase Storage 업로드·서명 URL·접근 차단 점검 |
+| `npm run test:smoke` | 배포 사이트(hackathon-guro-alpha.vercel.app) 읽기 전용 점검 |
 | `npm run db:migrate:create` | 스키마 변경 후 새 마이그레이션 SQL 생성 (적용은 안 함) |
 | `npm run db:deploy` | 마이그레이션 적용 (`prisma migrate deploy`) |
 | `npm run db:status` | 마이그레이션 적용 상태 확인 |
@@ -52,6 +57,9 @@ prisma/
   seed.ts               # 초기 데이터
 prisma.config.ts        # Prisma CLI 설정 (DIRECT_URL 사용)
 tests/db-global-setup.ts  # DB 테스트용 임시 스키마 생성/삭제
+tests/e2e/              # Playwright E2E (public, customer, studio, quote, admin, access, prod-smoke)
+scripts/                # e2e.mjs(E2E 실행기), security-check.mjs, storage-check.mjs, setup-storage.mjs
+docs/test-report.md     # 통합 테스트 보고서
 src/
   app/
     actions/            # Server Actions — quote, inquiry, profile, uploads, designs, admin (모두 서버에서 로그인·관리자 확인 후 services 호출)

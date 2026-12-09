@@ -19,7 +19,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   return (
     <>
       <AdminTitle title={o.orderNumber} back={{ href: "/admin/orders", label: "주문 목록" }} description={<span className="flex items-center gap-2">주문 확정 {o.confirmedAt ? formatDateTime(o.confirmedAt) : "-"} <OrderStatusBadge status={o.orderStatus} /></span>} />
-      <div className="grid gap-6 xl:grid-cols-[1fr_420px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
         <div className="flex flex-col gap-6">
           <Panel title="주문 정보">
             <Detail

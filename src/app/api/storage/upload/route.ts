@@ -1,9 +1,9 @@
 // 로컬 디스크 저장소 전용 업로드 (개발 환경). Supabase Storage 사용 시에는 404.
-import { getStorage, verifyLocalRequest, writeLocalFile } from "@/lib/storage";
+import { isLocalStorageActive, verifyLocalRequest, writeLocalFile } from "@/lib/storage";
 import { UPLOAD_LIMITS } from "@/constants/design-studio";
 
 export async function PUT(request: Request) {
-  if (getStorage().kind !== "local") return new Response("Not found", { status: 404 });
+  if (!isLocalStorageActive("private")) return new Response("Not found", { status: 404 });
   const url = new URL(request.url);
   const key = url.searchParams.get("key");
   if (!verifyLocalRequest("upload", key, url.searchParams.get("expires"), url.searchParams.get("signature"))) {

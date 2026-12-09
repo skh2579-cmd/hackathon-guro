@@ -23,7 +23,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
         <StatCard label="최초 문의일" value={<span className="text-lg">{c.stats.firstInquiryAt ? formatDate(c.stats.firstInquiryAt) : "-"}</span>} />
         <StatCard label="최근 주문일" value={<span className="text-lg">{c.stats.lastOrderAt ? formatDate(c.stats.lastOrderAt) : "-"}</span>} />
       </div>
-      <div className="grid gap-6 xl:grid-cols-[1fr_420px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
         <div className="flex flex-col gap-6">
           <Panel title={`견적 내역 (${c.quoteRequests.length})`}>
             {c.quoteRequests.length === 0 ? <p className="text-sm text-sub">없음</p> : (

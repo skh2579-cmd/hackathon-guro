@@ -22,7 +22,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   return (
     <>
       <AdminTitle title={d.designNumber} back={{ href: "/admin/designs", label: "디자인 목록" }} description={<span className="flex items-center gap-2">수정 {formatDateTime(d.updatedAt)} <DesignStatusBadge status={d.status} /></span>} />
-      <div className="grid gap-6 xl:grid-cols-[1fr_420px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
         <div className="flex flex-col gap-6">
           <Panel title="앞면 · 뒷면 미리보기">
             <DesignPreviews frontPath={d.frontPreviewPath} backPath={d.backPreviewPath} />

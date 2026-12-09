@@ -23,6 +23,11 @@ function createAuth() {
       minPasswordLength: 8,
       maxPasswordLength: 128,
     },
+    // 로그인·가입 시도 제한: 운영은 Better Auth 기본(10초에 3회). E2E 테스트 서버만 완화 (scripts/e2e.mjs)
+    rateLimit:
+      process.env.E2E_RELAXED_RATE_LIMIT === "1"
+        ? { customRules: { "/sign-in/email": { window: 10, max: 20 }, "/sign-up/email": { window: 10, max: 20 } } }
+        : undefined,
     session: {
       // 로그인 상태 유지 (spec §8.1): 30일, 1일마다 갱신. '로그인 상태 유지' 미선택 시 브라우저 세션
       expiresIn: 60 * 60 * 24 * 30,

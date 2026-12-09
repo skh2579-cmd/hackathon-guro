@@ -1,4 +1,5 @@
 import "server-only";
+import { QUOTE_STATUS_LABELS } from "@/constants/statuses";
 import type { Prisma } from "@/generated/prisma/client";
 import { pageArgs, paged } from "@/lib/utils/pagination";
 import { logActivity } from "./activity";
@@ -156,7 +157,7 @@ export async function updateQuote(
     };
     const updated = await tx.quoteRequest.update({ where: { id }, data });
     const changes: string[] = [];
-    if (data.status !== undefined && data.status !== current.status) changes.push(`상태 ${current.status} → ${data.status}`);
+    if (data.status !== undefined && data.status !== current.status) changes.push(`상태 ${QUOTE_STATUS_LABELS[current.status]} → ${QUOTE_STATUS_LABELS[data.status]}`);
     if (data.quotedAmount !== undefined && data.quotedAmount !== current.quotedAmount) changes.push(`금액 ${current.quotedAmount ?? "-"} → ${data.quotedAmount ?? "-"}`);
     if (data.adminMemo !== undefined && data.adminMemo !== current.adminMemo) changes.push("상담 메모 수정");
     if (changes.length) {

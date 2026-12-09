@@ -1,4 +1,5 @@
 import "server-only";
+import { ORDER_STATUS_LABELS } from "@/constants/statuses";
 import type { Prisma } from "@/generated/prisma/client";
 import { pageArgs, paged } from "@/lib/utils/pagination";
 import { logActivity } from "./activity";
@@ -149,7 +150,7 @@ export async function updateOrderStatus(actor: Actor, id: string, newStatus: Ord
         },
       },
     });
-    await logActivity(tx, actor, { action: "order.status", targetType: "order", targetId: id, summary: `${current.orderNumber}: 상태 ${current.orderStatus} → ${status}` });
+    await logActivity(tx, actor, { action: "order.status", targetType: "order", targetId: id, summary: `${current.orderNumber}: 상태 ${ORDER_STATUS_LABELS[current.orderStatus]} → ${ORDER_STATUS_LABELS[status]}` });
     return updated;
   });
 }

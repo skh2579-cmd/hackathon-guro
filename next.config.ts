@@ -10,7 +10,8 @@ const supabaseHost = (() => {
 })();
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // E2E 테스트 빌드는 별도 폴더(.next-e2e) — 개발 서버(.next)와 섞이지 않도록
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   cacheComponents: true,
   partialPrefetching: true,
   images: {

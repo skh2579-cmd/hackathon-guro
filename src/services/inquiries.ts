@@ -1,4 +1,5 @@
 import "server-only";
+import { INQUIRY_STATUS_LABELS } from "@/constants/statuses";
 import type { Prisma } from "@/generated/prisma/client";
 import { pageArgs, paged } from "@/lib/utils/pagination";
 import { logActivity } from "./activity";
@@ -95,7 +96,7 @@ export async function updateInquiry(actor: Actor, id: string, input: { status?: 
     };
     const updated = await tx.inquiry.update({ where: { id }, data });
     const changes: string[] = [];
-    if (data.status !== undefined && data.status !== current.status) changes.push(`상태 ${current.status} → ${data.status}`);
+    if (data.status !== undefined && data.status !== current.status) changes.push(`상태 ${INQUIRY_STATUS_LABELS[current.status]} → ${INQUIRY_STATUS_LABELS[data.status]}`);
     if (data.adminMemo !== undefined && data.adminMemo !== current.adminMemo) changes.push("답변 메모 수정");
     if (changes.length) await logActivity(tx, actor, { action: "inquiry.update", targetType: "inquiry", targetId: id, summary: `문의 "${current.subject.slice(0, 40)}": ${changes.join(", ")}` });
     return updated;

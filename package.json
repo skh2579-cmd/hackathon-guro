@@ -15,7 +15,11 @@
     "db:status": "prisma migrate status",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
-    "storage:setup": "node scripts/setup-storage.mjs"
+    "storage:setup": "node scripts/setup-storage.mjs",
+    "test:e2e": "node scripts/e2e.mjs",
+    "test:smoke": "playwright test --config playwright.smoke.config.ts",
+    "test:security": "node scripts/security-check.mjs",
+    "storage:check": "node scripts/storage-check.mjs"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
@@ -29,6 +33,7 @@
     "server-only": "^0.0.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
