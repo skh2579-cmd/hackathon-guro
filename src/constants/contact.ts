@@ -14,7 +14,8 @@ export const CONTACT: ContactInfo = {
   phone: "010-4933-2532",
   email: "ghseo@twonart.com",
   address: "서울특별시 성북구 정릉로 307 B201",
-  kakaoChannelUrl: null, // 미확인
+  // ⚠️ 임의 값(placeholder) — 실제 카카오톡 채널 주소로 교체 필요. 수정 경로는 README "카카오톡 채널 주소 변경" 참고
+  kakaoChannelUrl: "https://pf.kakao.com/_townart",
   businessHours: null, // 미확인
 };
 

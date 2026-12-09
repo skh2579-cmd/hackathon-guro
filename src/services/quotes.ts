@@ -3,7 +3,9 @@ import type { PrintSideOption, QuoteStatus } from "@/generated/prisma/enums";
 import { NotFoundError, ownerFilter, requireAdmin, requireUser, type Actor } from "@/lib/auth/actor";
 import { getDb } from "@/lib/prisma";
 import { optionalAmount, optionalText, requireOneOf, requirePositiveInt, requireText, ValidationError } from "@/lib/validations/common";
+import { claimableAttachmentIds } from "./assets";
 import { resolveCustomer, type ContactInput } from "./customers";
+import { MAX_QUOTE_ATTACHMENTS } from "@/lib/validations/upload-policy";
 import { nextNumber } from "./sequences";
 
 const PRINT_SIDES: PrintSideOption[] = ["front", "back", "both"];
@@ -18,6 +20,8 @@ export type QuoteInput = ContactInput & {
   desiredDueDate?: Date | null;
   requestContent?: string | null;
   designId?: string | null;
+  /** 업로드·확인된 첨부 파일 (design_assets id, spec §7.2 디자인 파일) */
+  attachmentIds?: string[];
   /** spec §7.2 개인정보 수집 동의 (필수) */
   privacyConsent: boolean;
 };
@@ -44,8 +48,11 @@ export async function createQuote(actor: Actor, input: QuoteInput) {
       designId = design.id;
       await tx.design.update({ where: { id: design.id }, data: { status: design.status === "approved" ? "approved" : "submitted" } });
     }
+    const attachmentIds = input.attachmentIds ?? [];
+    if (attachmentIds.length > MAX_QUOTE_ATTACHMENTS) throw new ValidationError(`첨부 파일은 최대 ${MAX_QUOTE_ATTACHMENTS}개까지 가능합니다.`);
+    const claimed = await claimableAttachmentIds(tx, actor, attachmentIds);
     const customer = await resolveCustomer(tx, actor, input);
-    return tx.quoteRequest.create({
+    const quote = await tx.quoteRequest.create({
       data: {
         ...data,
         quoteNumber: await nextNumber(tx, "quote"),
@@ -55,6 +62,8 @@ export async function createQuote(actor: Actor, input: QuoteInput) {
         privacyConsentAt: new Date(),
       },
     });
+    if (claimed.length) await tx.designAsset.updateMany({ where: { id: { in: claimed } }, data: { quoteId: quote.id } });
+    return quote;
   });
 }
 
@@ -68,7 +77,12 @@ export async function listMyQuotes(actor: Actor) {
 export async function getQuote(actor: Actor, id: string) {
   const quote = await getDb().quoteRequest.findFirst({
     where: { id, ...ownerFilter(actor) },
-    include: { customer: true, design: true, order: { select: { id: true, orderNumber: true } } },
+    include: {
+      customer: true,
+      design: true,
+      order: { select: { id: true, orderNumber: true } },
+      attachments: { select: { id: true, originalFilename: true, fileSize: true, mimeType: true } },
+    },
   });
   if (!quote) throw new NotFoundError();
   return quote;

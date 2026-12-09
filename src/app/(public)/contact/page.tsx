@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Container } from "@/components/common/Container";
 import { LinkButton } from "@/components/common/LinkButton";
 import { PageHero } from "@/components/common/PageHero";
+import { SectionHeading } from "@/components/common/SectionHeading";
+import { InquiryForm } from "@/components/quote/InquiryForm";
 import { telHref } from "@/constants/contact";
 import { getSiteSettings } from "@/services/cached";
 
@@ -58,6 +61,15 @@ export default async function ContactPage() {
               견적 문의하기
             </LinkButton>
           </div>
+        </Container>
+      </section>
+
+      <section className="border-t border-line bg-secondary/50 py-20 md:py-28">
+        <Container className="grid gap-12 lg:grid-cols-[1fr_1.4fr] lg:gap-20">
+          <SectionHeading eyebrow="INQUIRY" title="문의하기" description="인쇄 가능 여부, 일정, 주문·배송 등 궁금한 점을 남겨주세요. 회원으로 로그인하면 마이페이지에서 처리 상태를 확인할 수 있습니다." />
+          <Suspense fallback={null}>
+            <InquiryForm />
+          </Suspense>
         </Container>
       </section>
     </>

@@ -68,6 +68,8 @@ enum AssetType {
   front_preview
   back_preview
   final
+  /// 견적 요청 첨부 파일 (spec §7.2 디자인 파일)
+  attachment
 }
 
 // ─────────────── 인증 (Better Auth 표준 테이블) ───────────────
@@ -216,7 +218,8 @@ model QuoteRequest {
   createdAt        DateTime        @default(now()) @map("created_at")
   updatedAt        DateTime        @updatedAt @map("updated_at")
 
-  order Order?
+  order       Order?
+  attachments DesignAsset[]
 
   @@index([userId])
   @@index([customerId])
@@ -299,22 +302,25 @@ model Design {
   @@map("designs")
 }
 
-/// spec §10.8 업로드 파일
+/// spec §10.8 업로드 파일 (디자인 원본·미리보기, 견적 첨부)
 model DesignAsset {
-  id               String    @id @default(uuid())
-  designId         String?   @map("design_id")
-  design           Design?   @relation(fields: [designId], references: [id], onDelete: Cascade)
-  userId           String?   @map("user_id")
-  user             User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  id               String        @id @default(uuid())
+  designId         String?       @map("design_id")
+  design           Design?       @relation(fields: [designId], references: [id], onDelete: Cascade)
+  quoteId          String?       @map("quote_id")
+  quote            QuoteRequest? @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  userId           String?       @map("user_id")
+  user             User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
   /// 저장소 키 (비공개 저장소, 서명된 URL 로만 접근)
-  filePath         String    @unique @map("file_path")
-  originalFilename String    @map("original_filename")
-  mimeType         String    @map("mime_type")
-  fileSize         Int       @map("file_size")
-  assetType        AssetType @map("asset_type")
-  createdAt        DateTime  @default(now()) @map("created_at")
+  filePath         String        @unique @map("file_path")
+  originalFilename String        @map("original_filename")
+  mimeType         String        @map("mime_type")
+  fileSize         Int           @map("file_size")
+  assetType        AssetType     @map("asset_type")
+  createdAt        DateTime      @default(now()) @map("created_at")
 
   @@index([designId])
+  @@index([quoteId])
   @@index([userId])
   @@map("design_assets")
 }

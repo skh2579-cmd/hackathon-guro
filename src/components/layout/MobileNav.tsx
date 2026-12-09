@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { MAIN_NAV, QUOTE_CTA } from "@/constants/site";
+import { MobileAccountLinks } from "./AccountLink";
 import { isActivePath } from "./nav-utils";
 
 export function MobileNav() {
@@ -84,6 +85,7 @@ export function MobileNav() {
         >
           {QUOTE_CTA.label}
         </Link>
+        <MobileAccountLinks onNavigate={close} />
       </div>
     </div>
   );

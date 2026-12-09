@@ -49,3 +49,9 @@ export const NUMBER_PREFIX = {
   order: "TO",
 } as const;
 export type NumberKind = keyof typeof NUMBER_PREFIX;
+
+/** 고객 문의 유형 (CONTACT 문의 양식) */
+export const INQUIRY_TYPES = ["인쇄 문의", "견적 문의", "주문·배송", "기타"] as const;
+
+/** 견적 양식 선택지 (spec §7.2) — 1차 개발은 반팔 티셔츠 중심, 기타 의류는 상담 */
+export const CLOTHING_TYPES = ["반팔 티셔츠", "긴팔 티셔츠", "맨투맨", "후드티", "기타 (요청사항에 기재)"] as const;

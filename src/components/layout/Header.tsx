@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { QUOTE_CTA, SITE } from "@/constants/site";
 import { Container } from "@/components/common/Container";
+import { AccountLink } from "./AccountLink";
 import { DesktopNav } from "./DesktopNav";
 import { MobileNav } from "./MobileNav";
 
@@ -19,7 +20,8 @@ export function Header() {
 
         <DesktopNav />
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
+          <AccountLink />
           <Link
             href={QUOTE_CTA.href}
             className="hidden h-10 items-center bg-primary px-5 text-[13px] font-medium tracking-wider text-secondary transition-opacity hover:opacity-80 lg:flex"

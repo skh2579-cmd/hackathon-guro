@@ -1,6 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { deleteServerDesign, listServerDesigns, loadServerDesign, saveDesignToServer, type ServerDesignSummary } from "@/app/actions/designs";
+import { authClient } from "@/lib/auth/client";
+import { uploadFile } from "@/lib/upload/client";
 import {
   DEFAULT_SHIRT_COLOR,
   DEFAULT_SHIRT_TYPE,
@@ -13,7 +17,7 @@ import {
   type ShirtColor,
 } from "@/constants/design-studio";
 import type { StudioEngine } from "@/lib/design-studio/engine";
-import { createEmptyDesign } from "@/lib/design-studio/serialize";
+import { createEmptyDesign, parseDesignData } from "@/lib/design-studio/serialize";
 import {
   checkImageDimensions,
   checkImageFile,
@@ -21,18 +25,22 @@ import {
   sanitizeDisplayName,
 } from "@/lib/validations/image-upload";
 import { localDesignRepository as repo } from "@/services/design-storage";
-import type { DesignAsset, DesignData, SavedDesign } from "@/types/design";
+import type { DesignAsset, DesignData, SavedDesign, SideDesign } from "@/types/design";
 import { PreviewModal } from "./PreviewModal";
 import { PrintNotice } from "./PrintNotice";
 import { SavedDesigns } from "./SavedDesigns";
+import { ServerDesigns } from "./ServerDesigns";
 
-type LoadedAsset = { asset: DesignAsset; url: string };
+/** serverId: 저장소에 업로드·확인된 design_assets id (로그인 저장 시) */
+type LoadedAsset = { asset: DesignAsset; url: string; serverId?: string };
+type ServerDesignRef = { id: string; number: string };
 type Message = { type: "info" | "error"; text: string } | null;
 
 const newDesignId = () => `local-${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}`;
 const shirtType = DEFAULT_SHIRT_TYPE;
 
-export function DesignStudio() {
+/** uploadsEnabled: 파일 저장소 사용 가능 여부 (서버에서 판단) — 불가하면 로그인 사용자도 브라우저에 저장 */
+export function DesignStudio({ uploadsEnabled = true }: { uploadsEnabled?: boolean }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasElRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -53,8 +61,20 @@ export function DesignStudio() {
   const [message, setMessage] = useState<Message>(null);
   const [saved, setSaved] = useState<SavedDesign[]>([]);
   const [preview, setPreview] = useState<Record<PrintSide, string | null> | null>(null);
+  // 로그인 사용자는 내 계정(서버)에 저장 — 비로그인은 브라우저(IndexedDB)
+  const { data: session, isPending: sessionPending } = authClient.useSession();
+  const loggedIn = !!session?.user;
+  const serverSave = loggedIn && uploadsEnabled;
+  const [serverDesign, setServerDesign] = useState<ServerDesignRef | null>(null);
+  const [serverList, setServerList] = useState<ServerDesignSummary[]>([]);
+  const openedFromParam = useRef(false);
 
   const resolveUrl = useCallback((assetId: string) => assetsRef.current.get(assetId)?.url, []);
+
+  const refreshServer = useCallback(async () => {
+    const res = await listServerDesigns();
+    if (res.ok) setServerList(res.data);
+  }, []);
 
   const refreshSaved = useCallback(async () => {
     try {
@@ -224,6 +244,7 @@ export function DesignStudio() {
     const id = newDesignId();
     designRef.current = createEmptyDesign(id, shirtType, color);
     setDesignId(id);
+    setServerDesign(null);
     setDirty(false);
     engine.clearImages();
     setImageCount(0);
@@ -264,6 +285,7 @@ export function DesignStudio() {
   }, []);
 
   const save = async () => {
+    if (serverSave) return saveToServer();
     setBusy(true);
     setMessage(null);
     try {
@@ -298,6 +320,7 @@ export function DesignStudio() {
       }
       designRef.current = design;
       setDesignId(design.design_id);
+      setServerDesign(null);
       setColor(design.shirt_color);
       setSide("front");
       setSelectedCount(0);
@@ -338,8 +361,115 @@ export function DesignStudio() {
     }
   };
 
-  const disabled = !ready || busy;
-  const isSavedDesign = saved.some((s) => s.design.design_id === designId);
+  // ---- 내 계정(서버) 저장 / 불러오기 / 삭제 ----
+  const saveToServer = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const design = syncCurrentSide();
+      const usedIds = [...new Set([...design.front.images, ...design.back.images].map((i) => i.asset_id))];
+      // 1) 아직 올리지 않은 원본 이미지 업로드 (spec §6.9 고객 원본 이미지)
+      for (const id of usedIds) {
+        const entry = assetsRef.current.get(id);
+        if (!entry) throw new Error("원본 이미지를 찾을 수 없습니다. 이미지를 다시 업로드해 주세요.");
+        if (!entry.serverId) entry.serverId = (await uploadFile(entry.asset.blob, entry.asset.original_filename, "design-original")).id;
+      }
+      // 2) 앞·뒷면 미리보기 업로드
+      const { front, back } = await renderPreviews(design);
+      const [fp, bp] = await Promise.all([
+        front ? uploadFile(front, "front-preview.png", "design-preview", "front_preview") : null,
+        back ? uploadFile(back, "back-preview.png", "design-preview", "back_preview") : null,
+      ]);
+      // 3) 디자인 JSON 저장 (asset_id 는 서버 파일 id)
+      const remap = (s: SideDesign): SideDesign => ({ images: s.images.map((img) => ({ ...img, asset_id: assetsRef.current.get(img.asset_id)!.serverId! })) });
+      const res = await saveDesignToServer(
+        { shirt_type: design.shirt_type, shirt_color: design.shirt_color, front: remap(design.front), back: remap(design.back), frontPreviewAssetId: fp?.id ?? null, backPreviewAssetId: bp?.id ?? null },
+        serverDesign?.id,
+      );
+      if (!res.ok) throw new Error(res.error);
+      setServerDesign({ id: res.data.id, number: res.data.designNumber });
+      setDirty(false);
+      await refreshServer();
+      setMessage({ type: "info", text: `디자인 번호 ${res.data.designNumber}(으)로 내 계정에 저장했습니다.` });
+    } catch (e) {
+      setMessage({ type: "error", text: e instanceof Error ? e.message : "디자인을 저장하지 못했습니다." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const loadFromServer = useCallback(
+    async (id: string, confirmDirty = true) => {
+      const engine = engineRef.current;
+      if (!engine) return;
+      if (confirmDirty && dirty && !window.confirm("저장하지 않은 변경 내용이 사라집니다. 불러올까요?")) return;
+      setBusy(true);
+      setMessage(null);
+      try {
+        const res = await loadServerDesign(id);
+        if (!res.ok) throw new Error(res.error);
+        for (const a of res.data.assets) {
+          if (assetsRef.current.get(a.id)?.serverId) continue;
+          const blob = await (await fetch(a.url)).blob();
+          assetsRef.current.set(a.id, {
+            asset: { id: a.id, blob, original_filename: a.originalFilename, safe_filename: "", mime_type: blob.type, file_size: blob.size, width: 0, height: 0 },
+            url: URL.createObjectURL(blob),
+            serverId: a.id,
+          });
+        }
+        const design = parseDesignData({ design_id: newDesignId(), shirt_type: res.data.shirtType, shirt_color: res.data.shirtColor, canvas_version: 1, front: res.data.front, back: res.data.back });
+        if (!design) throw new Error("디자인 데이터를 읽을 수 없습니다.");
+        designRef.current = design;
+        setDesignId(design.design_id);
+        setServerDesign({ id: res.data.id, number: res.data.designNumber });
+        setColor(design.shirt_color);
+        setSide("front");
+        setSelectedCount(0);
+        await engine.setMockup("front", design.shirt_color);
+        await engine.loadSide(design.front, resolveUrl);
+        setImageCount(engine.imageCount());
+        setDirty(false);
+        setMessage({
+          type: "info",
+          text: res.data.status === "approved" ? `${res.data.designNumber} — 최종 승인된 디자인은 수정할 수 없습니다. 새 디자인으로 저장하려면 '새 디자인 시작' 후 작업해 주세요.` : `${res.data.designNumber} 디자인을 불러왔습니다.`,
+        });
+      } catch (e) {
+        setMessage({ type: "error", text: e instanceof Error ? e.message : "디자인을 불러오지 못했습니다." });
+      } finally {
+        setBusy(false);
+      }
+    },
+    [dirty, resolveUrl],
+  );
+
+  const removeFromServer = async (id: string) => {
+    if (!window.confirm("계정에 저장된 디자인을 삭제할까요? 되돌릴 수 없습니다.")) return;
+    setBusy(true);
+    const res = await deleteServerDesign(id);
+    setBusy(false);
+    if (!res.ok) return setMessage({ type: "error", text: res.error });
+    if (serverDesign?.id === id) {
+      setServerDesign(null);
+      setDirty(true);
+    }
+    await refreshServer();
+  };
+
+  // 로그인 상태가 확인되면 계정 디자인 목록 로드 + ?design=<id> 로 열기 (마이페이지에서 이동)
+  useEffect(() => {
+    if (!ready || !loggedIn) return;
+    void (async () => {
+      await refreshServer();
+      const param = new URLSearchParams(window.location.search).get("design");
+      if (param && !openedFromParam.current) {
+        openedFromParam.current = true;
+        await loadFromServer(param, false);
+      }
+    })();
+  }, [ready, loggedIn, refreshServer, loadFromServer]);
+
+  const disabled = !ready || busy || sessionPending;
+  const isSavedDesign = serverSave ? !!serverDesign : saved.some((s) => s.design.design_id === designId);
 
   return (
     // minmax(0,1fr): 캔버스 원래 폭(600px)이 열을 늘리지 않도록 — 모바일에서 화면 폭에 맞춰 축소
@@ -485,7 +615,7 @@ export function DesignStudio() {
               onClick={() => void save()}
               className="h-12 bg-primary text-sm font-medium text-secondary hover:opacity-80 disabled:opacity-40"
             >
-              {isSavedDesign ? "변경 내용 저장" : "디자인 저장"}
+              {isSavedDesign ? "변경 내용 저장" : serverSave ? "내 계정에 저장" : "디자인 저장"}
             </button>
           </div>
           <button type="button" disabled={disabled} onClick={() => void startNew()} className="h-10 text-sm text-sub hover:text-primary disabled:opacity-40">
@@ -493,11 +623,30 @@ export function DesignStudio() {
           </button>
           <p className="text-xs leading-relaxed text-sub">
             {dirty ? "저장하지 않은 변경 내용이 있습니다. " : ""}
-            디자인은 현재 이 브라우저에만 저장됩니다. 다른 기기에서는 불러올 수 없습니다.
+            {loggedIn && !uploadsEnabled ? (
+              <>현재 계정 저장을 사용할 수 없어 이 브라우저에 저장됩니다.</>
+            ) : loggedIn ? (
+              <>디자인은 내 계정에 저장되며 다른 기기에서도 불러올 수 있습니다.{serverDesign && <> 현재 디자인 <strong className="text-primary">{serverDesign.number}</strong></>}</>
+            ) : (
+              <>
+                로그인하지 않으면 디자인은 이 브라우저에만 저장됩니다.{" "}
+                <Link href="/login?redirect=/design-studio" className="text-primary underline-offset-4 hover:underline">로그인</Link>하면 내 계정에 저장되어 견적 문의에 연결할 수 있습니다.
+              </>
+            )}
           </p>
         </section>
 
-        <SavedDesigns items={saved} currentId={designId} busy={disabled} onLoad={(i) => void load(i)} onDelete={(i) => void remove(i)} />
+        {serverDesign && (
+          <Link href={`/quote?design=${serverDesign.id}`} className="flex h-12 items-center justify-center border border-primary text-sm font-medium text-primary hover:bg-primary hover:text-secondary">
+            이 디자인으로 견적 문의
+          </Link>
+        )}
+
+        {loggedIn && <ServerDesigns items={serverList} currentId={serverDesign?.id ?? null} busy={disabled} onLoad={(id) => void loadFromServer(id)} onDelete={(id) => void removeFromServer(id)} />}
+
+        {(!serverSave || saved.length > 0) && (
+          <SavedDesigns items={saved} currentId={designId} busy={disabled} onLoad={(i) => void load(i)} onDelete={(i) => void remove(i)} />
+        )}
 
         <PrintNotice />
       </div>

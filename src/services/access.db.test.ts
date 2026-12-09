@@ -11,6 +11,7 @@ import { createInquiry, listAllInquiries, listMyInquiries } from "./inquiries";
 import { createPortfolio, loadPublicPortfolio } from "./portfolio";
 import { loadSiteSettings, updateSiteSettings } from "./settings";
 import { listCustomers } from "./customers";
+import type { AssetType } from "@/generated/prisma/enums";
 
 const skip = process.env.DB_TEST_SKIP === "1";
 
@@ -18,6 +19,14 @@ async function createUser(role: "customer" | "admin", name: string): Promise<Non
   const id = randomUUID();
   await getDb().user.create({ data: { id, name, email: `${name}-${id.slice(0, 6)}@test.local`, role } });
   return { userId: id, role };
+}
+
+/** 업로드·확인이 끝난 파일 레코드 (저장소 없이 DB 만) */
+async function createAsset(owner: Actor, assetType: AssetType) {
+  const id = randomUUID();
+  return getDb().designAsset.create({
+    data: { userId: owner?.userId ?? null, filePath: `test/${id}.png`, originalFilename: "logo.png", mimeType: "image/png", fileSize: 1000, assetType },
+  });
 }
 
 const quoteInput = (over: Partial<QuoteInput> = {}): QuoteInput => ({
@@ -32,12 +41,12 @@ const quoteInput = (over: Partial<QuoteInput> = {}): QuoteInput => ({
   ...over,
 });
 
-const designInput: DesignInput = {
+const designInputFor = (assetId: string): DesignInput => ({
   shirt_type: "basic_tshirt",
   shirt_color: "white",
-  front: { images: [{ asset_id: "a1", image_url: null, original_filename: "logo.png", x: 0.5, y: 0.4, width: 0.2, height: 0.1, rotation: 12.5 }] },
+  front: { images: [{ asset_id: assetId, image_url: null, original_filename: "logo.png", x: 0.5, y: 0.4, width: 0.2, height: 0.1, rotation: 12.5 }] },
   back: { images: [] },
-};
+});
 
 describe.skipIf(skip)("DB 서비스 · 권한", () => {
   let admin: NonNullable<Actor>;
@@ -140,25 +149,70 @@ describe.skipIf(skip)("DB 서비스 · 권한", () => {
   });
 
   describe("디자인", () => {
-    it("회원만 저장, 번호 TA-000001 발급, JSON 그대로 보존", async () => {
-      await expect(saveDesign(null, designInput)).rejects.toBeInstanceOf(AuthorizationError);
-      const d = await saveDesign(alice, designInput);
+    it("회원만 저장, 번호 TA-000001 발급, image_url 은 서버가 저장소 키로 고정", async () => {
+      const asset = await createAsset(alice, "original");
+      const input = designInputFor(asset.id);
+      await expect(saveDesign(null, input)).rejects.toBeInstanceOf(AuthorizationError);
+      const d = await saveDesign(alice, { ...input, front: { images: [{ ...input.front.images[0], image_url: "https://evil.example/x.png" }] } });
       expect(d.designNumber).toBe("TA-000001");
-      expect(d.frontDesignJson).toEqual(designInput.front);
+      expect(d.frontDesignJson).toEqual({ images: [{ ...input.front.images[0], image_url: asset.filePath }] });
       expect((await listMyDesigns(alice)).map((x) => x.id)).toEqual([d.id]);
+      expect((await getDb().designAsset.findUnique({ where: { id: asset.id } }))?.designId).toBe(d.id);
+    });
+    it("다른 사람의 파일·존재하지 않는 파일로는 저장 불가", async () => {
+      const bobAsset = await createAsset(bob, "original");
+      await expect(saveDesign(alice, designInputFor(bobAsset.id))).rejects.toBeInstanceOf(ValidationError);
+      await expect(saveDesign(alice, designInputFor(randomUUID()))).rejects.toBeInstanceOf(ValidationError);
+      const preview = await createAsset(alice, "front_preview");
+      await expect(saveDesign(alice, designInputFor(preview.id))).rejects.toBeInstanceOf(ValidationError); // 미리보기를 원본으로 사용 불가
     });
     it("다른 고객의 디자인은 조회·수정·견적 연결 불가", async () => {
       const [d] = await listMyDesigns(alice);
+      const own = (d.frontDesignJson as { images: { asset_id: string }[] }).images[0].asset_id;
       await expect(getDesign(bob, d.id)).rejects.toBeInstanceOf(NotFoundError);
-      await expect(saveDesign(bob, designInput, d.id)).rejects.toBeInstanceOf(NotFoundError);
+      await expect(saveDesign(bob, designInputFor(own), d.id)).rejects.toBeInstanceOf(NotFoundError);
       await expect(createQuote(bob, quoteInput({ designId: d.id }))).rejects.toBeInstanceOf(ValidationError);
       const linked = await createQuote(alice, quoteInput({ designId: d.id }));
       expect(linked.designId).toBe(d.id);
       expect((await getDesign(admin, d.id)).status).toBe("submitted");
     });
+    it("수정 시 쓰지 않는 파일은 정리되고 미리보기가 연결됨", async () => {
+      const [d] = await listMyDesigns(alice);
+      const oldAssetId = (d.frontDesignJson as { images: { asset_id: string }[] }).images[0].asset_id;
+      const newAsset = await createAsset(alice, "original");
+      const preview = await createAsset(alice, "front_preview");
+      const updated = await saveDesign(alice, { ...designInputFor(newAsset.id), frontPreviewAssetId: preview.id }, d.id);
+      expect(updated.frontPreviewPath).toBe(preview.filePath);
+      expect(await getDb().designAsset.findUnique({ where: { id: oldAssetId } })).toBeNull();
+      expect(updated.designNumber).toBe("TA-000001");
+    });
     it("손상된 디자인 JSON 거부", async () => {
-      const bad = { ...designInput, front: { images: [{ ...designInput.front.images[0], x: 9 }] } };
+      const asset = await createAsset(alice, "original");
+      const input = designInputFor(asset.id);
+      const bad = { ...input, front: { images: [{ ...input.front.images[0], x: 9 }] } };
       await expect(saveDesign(alice, bad)).rejects.toBeInstanceOf(ValidationError);
+    });
+  });
+
+  describe("견적 첨부 파일", () => {
+    it("본인 첨부만 연결, 다른 사람 파일·이미 연결된 파일 거부", async () => {
+      const mine = await createAsset(alice, "attachment");
+      const bobs = await createAsset(bob, "attachment");
+      await expect(createQuote(alice, quoteInput({ attachmentIds: [bobs.id] }))).rejects.toBeInstanceOf(ValidationError);
+      const q = await createQuote(alice, quoteInput({ attachmentIds: [mine.id] }));
+      expect((await getQuote(alice, q.id)).attachments.map((a) => a.id)).toEqual([mine.id]);
+      await expect(createQuote(alice, quoteInput({ attachmentIds: [mine.id] }))).rejects.toBeInstanceOf(ValidationError);
+    });
+    it("비회원은 소유자 없는 첨부만, 회원 파일은 불가", async () => {
+      const guestFile = await createAsset(null, "attachment");
+      const aliceFile = await createAsset(alice, "attachment");
+      await expect(createQuote(null, quoteInput({ attachmentIds: [aliceFile.id] }))).rejects.toBeInstanceOf(ValidationError);
+      const q = await createQuote(null, quoteInput({ attachmentIds: [guestFile.id] }));
+      expect((await getQuote(admin, q.id)).attachments).toHaveLength(1);
+    });
+    it("첨부는 최대 5개", async () => {
+      const files = await Promise.all(Array.from({ length: 6 }, () => createAsset(alice, "attachment")));
+      await expect(createQuote(alice, quoteInput({ attachmentIds: files.map((f) => f.id) }))).rejects.toBeInstanceOf(ValidationError);
     });
   });
 
@@ -176,7 +230,7 @@ describe.skipIf(skip)("DB 서비스 · 권한", () => {
       const found = await listCustomers(admin, "앨리스");
       expect(found).toHaveLength(1);
       expect(found[0].userId).toBe(alice.userId);
-      expect(found[0]._count.quoteRequests).toBe(2);
+      expect(found[0]._count.quoteRequests).toBe(3);
     });
   });
 });

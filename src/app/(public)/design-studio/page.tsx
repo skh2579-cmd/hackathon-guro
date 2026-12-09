@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Container } from "@/components/common/Container";
 import { PageHero } from "@/components/common/PageHero";
 import { DesignStudio } from "@/components/design-studio/DesignStudio";
+import { isStorageAvailable } from "@/lib/storage";
 
 export const metadata: Metadata = { title: "DESIGN STUDIO" };
 
@@ -15,7 +16,7 @@ export default function DesignStudioPage() {
       />
       <section className="py-12 md:py-20">
         <Container>
-          <DesignStudio />
+          <DesignStudio uploadsEnabled={isStorageAvailable()} />
         </Container>
       </section>
     </>
