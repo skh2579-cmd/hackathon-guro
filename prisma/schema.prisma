@@ -87,14 +87,16 @@ model User {
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
-  sessions        Session[]
-  accounts        Account[]
-  customer        Customer?
-  inquiries       Inquiry[]
-  quoteRequests   QuoteRequest[]
-  designs         Design[]
-  designAssets    DesignAsset[]
-  orderStatusLogs OrderStatusLog[]
+  sessions          Session[]
+  accounts          Account[]
+  customer          Customer?
+  inquiries         Inquiry[]
+  quoteRequests     QuoteRequest[]
+  designs           Design[]
+  designAssets      DesignAsset[]
+  orderStatusLogs   OrderStatusLog[]
+  assignedInquiries Inquiry[]          @relation("InquiryAssignee")
+  activityLogs      AdminActivityLog[]
 
   @@map("profiles")
 }
@@ -173,18 +175,21 @@ model Customer {
 
 /// spec §10.3 고객 문의
 model Inquiry {
-  id          String        @id @default(uuid())
-  customerId  String?       @map("customer_id")
-  customer    Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  userId      String?       @map("user_id")
-  user        User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
-  inquiryType String        @map("inquiry_type")
-  subject     String
-  content     String
-  status      InquiryStatus @default(new)
-  adminMemo   String?       @map("admin_memo")
-  createdAt   DateTime      @default(now()) @map("created_at")
-  updatedAt   DateTime      @updatedAt @map("updated_at")
+  id           String        @id @default(uuid())
+  customerId   String?       @map("customer_id")
+  customer     Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  userId       String?       @map("user_id")
+  user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  inquiryType  String        @map("inquiry_type")
+  subject      String
+  content      String
+  status       InquiryStatus @default(new)
+  adminMemo    String?       @map("admin_memo")
+  /// spec §9.7 처리 담당자
+  assignedToId String?       @map("assigned_to")
+  assignedTo   User?         @relation("InquiryAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
 
   @@index([userId])
   @@index([customerId])
@@ -379,4 +384,22 @@ model NumberSequence {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("number_sequences")
+}
+
+/// spec §2.2 관리자 작업 이력 (주문 상태 변경은 order_status_logs 에도 기록)
+model AdminActivityLog {
+  id         String   @id @default(uuid())
+  actorId    String?  @map("actor_id")
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  /// 예: quote.update, quote.convert, order.status, customer.update, settings.update
+  action     String
+  targetType String   @map("target_type")
+  targetId   String?  @map("target_id")
+  summary    String
+  detail     Json?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@index([targetType, targetId])
+  @@map("admin_activity_logs")
 }

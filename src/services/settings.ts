@@ -2,6 +2,8 @@ import "server-only";
 import { CONTACT, type ContactInfo } from "@/constants/contact";
 import { requireAdmin, type Actor } from "@/lib/auth/actor";
 import { getDb, isDatabaseConfigured } from "@/lib/prisma";
+import { ValidationError } from "@/lib/validations/common";
+import { logActivity } from "./activity";
 
 /** 캐시 태그 — 설정을 바꾸는 Server Action 에서 revalidateTag(SETTINGS_TAG) 호출 */
 export const SETTINGS_TAG = "site-settings";
@@ -37,5 +39,12 @@ export async function updateSiteSettings(actor: Actor, input: Partial<ContactInf
     kakaoChannelUrl: clean(input.kakaoChannelUrl),
     businessHours: clean(input.businessHours),
   };
-  return getDb().siteSetting.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });
+  if (data.kakaoChannelUrl && !/^https:\/\/\S+$/.test(data.kakaoChannelUrl)) throw new ValidationError("카카오톡 채널 주소는 https:// 로 시작해야 합니다.");
+  if (data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(data.email)) throw new ValidationError("이메일 형식이 올바르지 않습니다.");
+  for (const [k, v] of Object.entries(data)) if (v && v.length > 300) throw new ValidationError(`${k} 값이 너무 깁니다.`);
+  return getDb().$transaction(async (tx) => {
+    const row = await tx.siteSetting.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });
+    await logActivity(tx, actor, { action: "settings.update", targetType: "settings", targetId: "1", summary: "사이트 설정(연락처) 수정" });
+    return row;
+  });
 }

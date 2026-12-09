@@ -5,7 +5,7 @@
 Next.js 16 (App Router) · TypeScript · Tailwind CSS v4 · Prisma 7 · Supabase PostgreSQL · Supabase Storage · Better Auth · Fabric.js
 
 - 개발 명세서: [spec.md](spec.md)
-- 진행 현황: PHASE 1 (초기 설정), PHASE 2 (홈페이지 디자인), PHASE 3 (DESIGN STUDIO), PHASE 4 (데이터베이스), PHASE 5 (견적·고객 시스템) 완료
+- 진행 현황: PHASE 1 (초기 설정), PHASE 2 (홈페이지 디자인), PHASE 3 (DESIGN STUDIO), PHASE 4 (데이터베이스), PHASE 5 (견적·고객 시스템), PHASE 6 (관리자 시스템) 완료
 - 테스트용 샘플 이미지: `public/images/sample/` (실제 작업물 아님, 화면에 SAMPLE 표시). 실제 사진이 준비되면 교체
 
 ## 시작하기
@@ -15,7 +15,7 @@ npm install                 # 설치 (postinstall 에서 prisma generate 자동 
 cp .env.example .env        # 처음 한 번 — Supabase 연결 정보 등 입력
 npm run db:deploy           # 마이그레이션 적용
 npm run db:seed             # 초기 데이터 (사이트 설정, 샘플 포트폴리오, 관리자 계정*)
-npm run storage:setup       # Supabase Storage 비공개 버킷 생성 (SUPABASE_SERVICE_ROLE_KEY 필요, 최초 1회)
+npm run storage:setup       # Supabase Storage 버킷 생성 — 비공개(고객 파일) + 공개(포트폴리오) (SUPABASE_SERVICE_ROLE_KEY 필요, 최초 1회)
 npm run dev                 # http://localhost:3000
 ```
 
@@ -34,7 +34,7 @@ npm run dev                 # http://localhost:3000
 | `npm run db:generate` | Prisma Client 재생성 |
 | `npm run db:seed` | `prisma/seed.ts` 실행 (여러 번 실행해도 중복 생성 안 함) |
 | `npm run db:studio` | Prisma Studio (DB GUI) |
-| `npm run storage:setup` | Supabase Storage 비공개 버킷 생성 (최초 1회) |
+| `npm run storage:setup` | Supabase Storage 버킷 생성 — `townart-private`(비공개), `townart-public`(공개) (최초 1회) |
 
 ### 데이터베이스 변경 절차 (spec §18)
 
@@ -54,9 +54,9 @@ prisma.config.ts        # Prisma CLI 설정 (DIRECT_URL 사용)
 tests/db-global-setup.ts  # DB 테스트용 임시 스키마 생성/삭제
 src/
   app/
-    actions/            # Server Actions — quote, inquiry, profile, uploads, designs (모두 서버에서 로그인 확인 후 services 호출)
+    actions/            # Server Actions — quote, inquiry, profile, uploads, designs, admin (모두 서버에서 로그인·관리자 확인 후 services 호출)
     api/auth/[...all]/  # Better Auth (가입·로그인·로그아웃·세션)
-    api/storage/        # 로컬 저장소(개발 전용) 업로드·다운로드 — Supabase 사용 시 404
+    api/storage/        # 로컬 저장소(개발 전용) 업로드·다운로드·공개 파일 — Supabase 사용 시 404
     layout.tsx          # 루트 레이아웃 (폰트, metadata)
     globals.css         # TOWNART 디자인 토큰 (spec §4.2)
     (public)/           # 고객용 페이지 — Header/Footer 공통 레이아웃
@@ -64,7 +64,12 @@ src/
       printing/ service/ portfolio/ process/ design-studio/ quote/ contact/
     (auth)/             # login, signup, forgot-password
     mypage/             # 고객 마이페이지 — 요약, profile, quotes, orders, designs, inquiries (서버에서 로그인 확인)
-    admin/              # 관리자 (PHASE 6)
+    admin/
+      login/            # 관리자 로그인 (사이드바 없음)
+      (panel)/          # 관리자 화면 — layout 에서 서버가 관리자 확인 후 표시
+        page.tsx        # 대시보드
+        customers/ inquiries/ quotes/ orders/ designs/   # 목록 + [id] 상세
+        portfolio/ settings/
   components/
     layout/             # Header, DesktopNav, MobileNav, Footer
     common/             # Container, ComingSoon, PageHero, SectionHeading, LinkButton, SampleBadge
@@ -73,7 +78,8 @@ src/
     mypage/             # MypageNav, ProfileForm, 목록 UI
     quote/              # QuoteForm(견적), InquiryForm(문의)
     common/form.tsx     # 공통 폼 요소, 개인정보 동의, 봇 차단 입력
-    home/ printing/ portfolio/ admin/
+    admin/              # AdminNav, ui(표·필터·페이지 이동), forms(견적·주문·문의·고객·설정), PortfolioManager
+    home/ printing/ portfolio/
   constants/            # site(메뉴), company(서비스·공정·DTG), contact, portfolio, statuses(상태 한글명), design-studio
   lib/
     prisma.ts           # getDb() — PrismaClient (Supabase transaction pooler), isDatabaseConfigured()
@@ -89,7 +95,9 @@ src/
   services/             # DB 접근 계층 — 모든 조회·변경은 여기서 권한 검사
     cached.ts           # 공개 페이지용 캐시 조회 (getSiteSettings, getPublicPortfolio)
     settings.ts portfolio.ts customers.ts quotes.ts orders.ts designs.ts inquiries.ts sequences.ts profile.ts
-    assets.ts           # 업로드 주소 발급·업로드 검증·파일 연결(소유자 확인)
+    assets.ts           # 업로드 주소 발급·업로드 검증·파일 연결(소유자 확인)·연결 안 된 파일 정리
+    dashboard.ts        # 관리자 대시보드 통계
+    activity.ts         # 관리자 작업 이력
     design-storage.ts   # DESIGN STUDIO 브라우저 저장소 (비로그인 사용자)
   types/design.ts       # 디자인 JSON 타입
   generated/prisma/     # 생성된 Prisma Client (git 제외)
@@ -107,6 +115,7 @@ public/
 - **파일**: 비공개 버킷 + 만료 시간이 있는 서명된 URL. 브라우저가 저장소로 직접 올린 뒤(서버 요청 크기 제한 회피) **서버가 실제 파일 앞부분 바이트로 형식을 다시 검증**하고, 맞지 않으면 삭제합니다. 저장소 키에는 원본 파일명을 쓰지 않습니다. 디자인·견적에는 본인이 올린 파일만 연결할 수 있습니다.
 - **로그인**: Better Auth (비밀번호 해시 저장, 로그인 시도 제한). 로그인 상태 유지 30일. 마이페이지는 서버에서 로그인 확인 후 본인 데이터만 조회.
 - **봇 차단**: 비회원 양식(견적·문의)에 숨은 입력란(허니팟).
+- **관리자**: `/admin` 전체가 서버에서 관리자 확인 후 표시되고, 모든 관리자 서비스 함수가 다시 검사합니다. 관리자 작업(견적 금액·상태, 주문 전환·상태, 문의 처리, 고객 수정·연결, 디자인 승인, 포트폴리오, 설정)은 `admin_activity_logs` 에 기록됩니다. 업무 기록(견적·주문·고객)은 삭제하지 않고 상태(거절·취소)로 관리합니다.
 - **환경변수**: 비밀값은 `.env` (git 제외). 목록은 `.env.example`.
 
 ## 배포 (Vercel)
@@ -118,7 +127,7 @@ Vercel 프로젝트 → Settings → Environment Variables 에 등록 (값은 �
 | `DATABASE_URL`, `DIRECT_URL` | Supabase DB 연결 |
 | `BETTER_AUTH_SECRET` | 로그인 암호화 키 (로컬과 같은 값 또는 새 랜덤 값) |
 | `BETTER_AUTH_URL` | 실제 사이트 주소 (예: `https://townart.vercel.app`) |
-| `SUPABASE_URL`, `SUPABASE_STORAGE_BUCKET` | Supabase 프로젝트 주소, 버킷 이름(`townart-private`) |
+| `SUPABASE_URL`, `SUPABASE_STORAGE_BUCKET`, `SUPABASE_PUBLIC_BUCKET` | Supabase 프로젝트 주소, 비공개 버킷(`townart-private`), 공개 버킷(`townart-public`) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase 대시보드 → Project Settings → API Keys → **secret 키(`sb_secret_…`)**. 브라우저에 노출 금지 |
 
 - `DATABASE_URL` 이 없으면 DB 를 사용하지 않고, 연락처·포트폴리오는 `src/constants` 의 값으로 대체 표시됩니다.
@@ -126,6 +135,15 @@ Vercel 프로젝트 → Settings → Environment Variables 에 등록 (값은 �
 - 환경변수를 바꾼 뒤에는 Vercel 에서 **Redeploy** 해야 반영됩니다.
 
 ## 운영 정보 변경
+
+### 관리자 계정
+
+- 관리자 화면: `/admin` (로그인: `/admin/login`)
+- 관리자 권한은 화면에서 줄 수 없습니다 (spec §10.1). `.env` 에 `ADMIN_EMAIL`, `ADMIN_PASSWORD`(12자 이상)를 넣고 `npm run db:seed` 를 실행하면 해당 계정이 관리자로 생성(또는 승격)됩니다.
+
+### 연락처 · 카카오톡 · 운영시간
+
+관리자 화면 **SETTINGS** 에서 수정하면 홈페이지에 바로 반영됩니다.
 
 ### 카카오톡 채널 주소 변경
 
@@ -135,8 +153,8 @@ Vercel 프로젝트 → Settings → Environment Variables 에 등록 (값은 �
    - Supabase 대시보드 → Table Editor → `site_settings` → `kakao_channel_url`
    - 또는 로컬에서 `npm run db:studio` → SiteSetting → kakaoChannelUrl
 2. **대체 값** — `src/constants/contact.ts` 의 `kakaoChannelUrl` (DB 미설정 환경 + seed 초기값)
-3. PHASE 6 관리자 SETTINGS 화면이 생기면 화면에서 수정 가능
-- 공개 페이지는 1시간 캐시되므로, DB 를 바꾼 뒤 최대 1시간 후(또는 재배포 후) 반영됩니다. 값을 비우면(null) 카카오톡 버튼이 숨겨집니다.
+3. **관리자 화면 SETTINGS (권장)** — 저장 즉시 반영
+- DB 를 직접(1번) 바꾼 경우에는 공개 페이지 캐시 때문에 최대 1시간 후(또는 재배포 후) 반영됩니다. 값을 비우면 카카오톡 버튼이 숨겨집니다.
 - 운영시간(`business_hours`)도 같은 방법으로 넣으면 CONTACT 페이지에 표시됩니다.
 
 ## spec.md 와 다른 점
@@ -159,5 +177,11 @@ Vercel 프로젝트 → Settings → Environment Variables 에 등록 (값은 �
 | 개인정보 보유 기간 | — | 견적·문의 수집일로부터 1년, 회원 정보 탈퇴 시까지 | 사용자 결정 (`src/constants/privacy.ts`) — 최종 문구는 법률 검토 권장 |
 | 견적 첨부 형식 | 디자인 파일 | PNG·JPG·WebP·PDF·AI·EPS·PSD, 파일당 15MB, 최대 5개 | spec §6.5 용량 기준 적용 |
 | 추가 경로 | §13 | `/forgot-password` | §8.1 비밀번호 재설정 안내 |
+| 관리자 폴더 구조 | `admin/customers` 등 | `admin/(panel)/customers` 등 (URL 동일) | 로그인 화면만 사이드바·관리자 확인에서 제외하기 위한 route group |
+| 관리자 작업 이력 (§2.2) | 테이블 미정의 | `admin_activity_logs` 추가 | 사용자 승인 |
+| 문의 처리 담당자 (§9.7) | 컬럼 미정의 | `inquiries.assigned_to` 추가 — 처리한 관리자 자동 기록 | 사용자 승인 |
+| 매출·주문 통계 | 1차 대시보드 / 2차 상세 통계 | 대시보드 숫자(이번 달·전체, 취소 제외, 주문 확정일 기준) | 기간별 그래프는 2차 (사용자 승인) |
+| 포트폴리오 이미지 | Supabase Storage | 공개 버킷 `townart-public` | 공개 콘텐츠 — 비공개 버킷의 서명 URL 만료와 공개 페이지 캐시가 맞지 않음 (사용자 승인) |
+| 업무 기록 삭제 | 미정 | 견적·주문·고객 삭제 기능 없음 (상태로 관리), 포트폴리오만 삭제 | 기록 보존 |
 | 테스트 도구 | — | vitest 4 | vitest 5 는 `@types/node` 22 이상 필요 — 기존 `@types/node` 20 유지 |
 | 모바일 메뉴 기준 | — | 1024px(`lg`) 미만 | 메뉴 8개 + CTA 가 768px 폭에서는 한 줄에 다 들어가지 않음 |

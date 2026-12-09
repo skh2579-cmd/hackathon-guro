@@ -32,6 +32,7 @@ export async function PortfolioPreview() {
                 <div className="relative aspect-[4/5] overflow-hidden bg-secondary">
                   <Image
                     src={item.image}
+                    unoptimized={item.image.startsWith("/api/")}
                     alt={item.title}
                     fill
                     sizes="(min-width: 1024px) 25vw, 50vw"

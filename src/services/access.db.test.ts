@@ -12,8 +12,16 @@ import { createPortfolio, loadPublicPortfolio } from "./portfolio";
 import { loadSiteSettings, updateSiteSettings } from "./settings";
 import { listCustomers } from "./customers";
 import type { AssetType } from "@/generated/prisma/enums";
+import { getDashboardStats } from "./dashboard";
+import { listActivity } from "./activity";
+import { getCustomer, linkCustomerToUser } from "./customers";
+import { getInquiryForAdmin, updateInquiry } from "./inquiries";
+import { cleanupOrphanAssets } from "./assets";
+import { approveDesign } from "./designs";
 
 const skip = process.env.DB_TEST_SKIP === "1";
+// 테스트는 실제 Supabase 버킷을 건드리지 않도록 로컬 저장소 사용
+process.env.SUPABASE_SERVICE_ROLE_KEY = "";
 
 async function createUser(role: "customer" | "admin", name: string): Promise<NonNullable<Actor>> {
   const id = randomUUID();
@@ -112,7 +120,7 @@ describe.skipIf(skip)("DB 서비스 · 권한", () => {
       expect((await getQuote(alice, aliceQuoteId)).id).toBe(aliceQuoteId);
     });
     it("관리자는 전체 조회·수정, 고객은 수정 불가", async () => {
-      expect((await listAllQuotes(admin)).length).toBeGreaterThanOrEqual(7);
+      expect((await listAllQuotes(admin)).total).toBeGreaterThanOrEqual(7);
       await expect(listAllQuotes(alice)).rejects.toBeInstanceOf(AuthorizationError);
       await expect(updateQuote(alice, aliceQuoteId, { status: "approved" })).rejects.toBeInstanceOf(AuthorizationError);
       await expect(updateQuote(admin, aliceQuoteId, { status: "converted" })).rejects.toBeInstanceOf(ValidationError);
@@ -222,15 +230,84 @@ describe.skipIf(skip)("DB 서비스 · 권한", () => {
       await createInquiry(bob, { contactName: "밥", phone: "010-2222-3333", email: "b@example.com", inquiryType: "일반", subject: "밥 문의", content: "내용", privacyConsent: true });
       expect((await listMyInquiries(bob)).map((i) => i.subject)).toEqual(["밥 문의"]);
       expect(await listMyInquiries(alice)).toHaveLength(0);
-      expect(await listAllInquiries(admin)).toHaveLength(2);
+      expect((await listAllInquiries(admin)).items).toHaveLength(2);
       await expect(listAllInquiries(bob)).rejects.toBeInstanceOf(AuthorizationError);
     });
     it("고객 목록은 관리자만, 회원은 고객 레코드 1개", async () => {
       await expect(listCustomers(alice)).rejects.toBeInstanceOf(AuthorizationError);
-      const found = await listCustomers(admin, "앨리스");
+      const found = (await listCustomers(admin, { search: "앨리스" })).items;
       expect(found).toHaveLength(1);
       expect(found[0].userId).toBe(alice.userId);
       expect(found[0]._count.quoteRequests).toBe(3);
+    });
+  });
+
+  describe("관리자", () => {
+    it("대시보드 통계는 실제 데이터 기준 (취소 주문 제외)", async () => {
+      await expect(getDashboardStats(alice)).rejects.toBeInstanceOf(AuthorizationError);
+      const stats = await getDashboardStats(admin);
+      const db = getDb();
+      expect(stats.customers).toBe(await db.customer.count());
+      expect(stats.newQuotes).toBe(await db.quoteRequest.count({ where: { status: "received" } }));
+      expect(stats.newInquiries).toBe(await db.inquiry.count({ where: { status: "new" } }));
+      expect(stats.printingOrders).toBe(1);
+      expect(stats.total).toMatchObject({ orders: 1, quantity: 30, amount: 300000 });
+      expect(stats.month.amount).toBe(300000);
+      // 취소하면 매출에서 제외
+      const [order] = await listMyOrders(alice);
+      await updateOrderStatus(admin, order.id, "cancelled", "테스트 취소");
+      expect((await getDashboardStats(admin)).total.amount).toBe(0);
+      await updateOrderStatus(admin, order.id, "printing", "취소 철회");
+    });
+    it("관리자 작업은 이력에 남음", async () => {
+      await expect(listActivity(alice)).rejects.toBeInstanceOf(AuthorizationError);
+      const logs = await listActivity(admin);
+      const actions = logs.map((l) => l.action);
+      expect(actions).toEqual(expect.arrayContaining(["quote.update", "quote.convert", "order.status", "settings.update", "portfolio.create"]));
+      expect(logs.every((l) => l.actorId === admin.userId)).toBe(true);
+    });
+    it("고객 누적 통계·회원 연결", async () => {
+      const [aliceCustomer] = (await listCustomers(admin, { search: "앨리스" })).items;
+      const detail = await getCustomer(admin, aliceCustomer.id);
+      expect(detail.stats).toMatchObject({ orderCount: 1, totalQuantity: 30, totalAmount: 300000 });
+      expect(detail.stats.firstInquiryAt).toBeInstanceOf(Date);
+      // 비회원 견적 고객을 회원(bob)에 연결
+      const guest = await createQuote(null, quoteInput({ contactName: "연결대상", email: "link@example.com" }));
+      await expect(linkCustomerToUser(alice, guest.customerId, "x@y.com")).rejects.toBeInstanceOf(AuthorizationError);
+      await expect(linkCustomerToUser(admin, guest.customerId, "nobody@test.local")).rejects.toBeInstanceOf(ValidationError);
+      const bobUser = await getDb().user.findUniqueOrThrow({ where: { id: bob.userId } });
+      const bobCustomer = await getDb().customer.findUnique({ where: { userId: bob.userId } });
+      if (bobCustomer) {
+        // 이미 고객 정보가 있는 회원에게는 다른 고객을 연결할 수 없음
+        await expect(linkCustomerToUser(admin, guest.customerId, bobUser.email)).rejects.toBeInstanceOf(ValidationError);
+      }
+      const carol = await createUser("customer", "carol");
+      const carolEmail = (await getDb().user.findUniqueOrThrow({ where: { id: carol.userId } })).email;
+      await linkCustomerToUser(admin, guest.customerId, carolEmail);
+      expect((await listMyQuotes(carol)).map((q) => q.id)).toEqual([guest.id]);
+    });
+    it("문의 처리 시 담당자 기록", async () => {
+      const [inq] = (await listAllInquiries(admin, { status: "new" })).items;
+      await updateInquiry(admin, inq.id, { status: "answered", adminMemo: "전화로 안내함" });
+      const detail = await getInquiryForAdmin(admin, inq.id);
+      expect(detail).toMatchObject({ status: "answered", adminMemo: "전화로 안내함", assignedToId: admin.userId });
+    });
+    it("최종 승인 디자인은 고객이 수정 불가", async () => {
+      const [d] = await listMyDesigns(alice);
+      await expect(approveDesign(alice, d.id)).rejects.toBeInstanceOf(AuthorizationError);
+      await approveDesign(admin, d.id);
+      const assetId = (d.frontDesignJson as { images: { asset_id: string }[] }).images[0].asset_id;
+      await expect(saveDesign(alice, designInputFor(assetId), d.id)).rejects.toBeInstanceOf(ValidationError);
+    });
+    it("연결 안 된 업로드 파일 정리 (24시간 경과분만)", async () => {
+      const fresh = await createAsset(alice, "attachment");
+      const old = await createAsset(alice, "attachment");
+      await getDb().designAsset.update({ where: { id: old.id }, data: { createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000) } });
+      await expect(cleanupOrphanAssets(alice)).rejects.toBeInstanceOf(AuthorizationError);
+      const result = await cleanupOrphanAssets(admin);
+      expect(result.unlinked).toBeGreaterThanOrEqual(1);
+      expect(await getDb().designAsset.findUnique({ where: { id: old.id } })).toBeNull();
+      expect(await getDb().designAsset.findUnique({ where: { id: fresh.id } })).not.toBeNull();
     });
   });
 });

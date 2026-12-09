@@ -1,0 +1,179 @@
+"use server";
+// 관리자 Server Actions (spec §9) — 모든 서비스 함수가 requireAdmin 으로 다시 검사하고, 변경은 작업 이력에 기록된다.
+
+import { revalidatePath, updateTag } from "next/cache";
+import type { InquiryStatus, OrderStatus, QuoteStatus } from "@/generated/prisma/enums";
+import { runAction, type ActionResult } from "@/lib/actions/result";
+import { requireAdmin } from "@/lib/auth/actor";
+import { getCurrentActor } from "@/lib/auth/server";
+import type { UploadTarget } from "@/lib/storage";
+import { ValidationError } from "@/lib/validations/common";
+import { cleanupOrphanAssets, getAssetUrl } from "@/services/assets";
+import { linkCustomerToUser, updateCustomer } from "@/services/customers";
+import { approveDesign } from "@/services/designs";
+import { updateInquiry } from "@/services/inquiries";
+import { convertQuoteToOrder, updateOrder, updateOrderStatus } from "@/services/orders";
+import {
+  confirmPortfolioUpload,
+  createPortfolio,
+  deletePortfolio,
+  PORTFOLIO_TAG,
+  requestPortfolioUpload,
+  updatePortfolio,
+  type PortfolioInput,
+} from "@/services/portfolio";
+import { updateQuote } from "@/services/quotes";
+import { SETTINGS_TAG, updateSiteSettings } from "@/services/settings";
+import type { ContactInfo } from "@/constants/contact";
+
+async function admin() {
+  return requireAdmin(await getCurrentActor());
+}
+
+function parseDay(value: string | null | undefined): Date | null {
+  if (!value) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new ValidationError("날짜 형식이 올바르지 않습니다.");
+  const d = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) throw new ValidationError("날짜 형식이 올바르지 않습니다.");
+  return d;
+}
+
+function parseAmount(value: string | number | null | undefined): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const n = typeof value === "number" ? value : Number(String(value).replace(/[,\s원]/g, ""));
+  if (!Number.isInteger(n) || n < 0) throw new ValidationError("금액은 0 이상의 정수(원)로 입력해 주세요.");
+  return n;
+}
+
+// ---- 견적 ----
+
+export async function adminUpdateQuote(id: string, input: { status: QuoteStatus; quotedAmount: string; adminMemo: string }): Promise<ActionResult> {
+  return runAction(async () => {
+    await updateQuote(await admin(), id, { status: input.status, quotedAmount: parseAmount(input.quotedAmount), adminMemo: input.adminMemo });
+    revalidatePath("/admin", "layout");
+    return undefined;
+  });
+}
+
+export async function adminConvertQuote(id: string, input: { totalAmount: string; dueDate: string; shirtColor: string; memo: string }): Promise<ActionResult<{ orderId: string; orderNumber: string }>> {
+  return runAction(async () => {
+    const amount = parseAmount(input.totalAmount);
+    const order = await convertQuoteToOrder(await admin(), id, {
+      totalAmount: amount ?? undefined,
+      dueDate: parseDay(input.dueDate),
+      shirtColor: input.shirtColor || null,
+      memo: input.memo,
+    });
+    revalidatePath("/admin", "layout");
+    return { orderId: order.id, orderNumber: order.orderNumber };
+  });
+}
+
+// ---- 주문 ----
+
+export async function adminUpdateOrderStatus(id: string, status: OrderStatus, memo: string): Promise<ActionResult> {
+  return runAction(async () => {
+    await updateOrderStatus(await admin(), id, status, memo);
+    revalidatePath("/admin", "layout");
+    return undefined;
+  });
+}
+
+export async function adminUpdateOrder(id: string, input: { dueDate: string; adminMemo: string }): Promise<ActionResult> {
+  return runAction(async () => {
+    await updateOrder(await admin(), id, { dueDate: parseDay(input.dueDate), adminMemo: input.adminMemo });
+    revalidatePath("/admin", "layout");
+    return undefined;
+  });
+}
+
+// ---- 문의 ----
+
+export async function adminUpdateInquiry(id: string, input: { status: InquiryStatus; adminMemo: string }): Promise<ActionResult> {
+  return runAction(async () => {
+    await updateInquiry(await admin(), id, input);
+    revalidatePath("/admin", "layout");
+    return undefined;
+  });
+}
+
+// ---- 고객 ----
+
+export async function adminUpdateCustomer(id: string, input: { companyName: string; contactName: string; phone: string; email: string; memo: string }): Promise<ActionResult> {
+  return runAction(async () => {
+    await updateCustomer(await admin(), id, input);
+    revalidatePath("/admin", "layout");
+    return undefined;
+  });
+}
+
+export async function adminLinkCustomer(id: string, email: string): Promise<ActionResult> {
+  return runAction(async () => {
+    await linkCustomerToUser(await admin(), id, email);
+    revalidatePath("/admin", "layout");
+    return undefined;
+  });
+}
+
+// ---- 디자인 / 파일 ----
+
+export async function adminApproveDesign(id: string): Promise<ActionResult> {
+  return runAction(async () => {
+    await approveDesign(await admin(), id);
+    revalidatePath("/admin", "layout");
+    return undefined;
+  });
+}
+
+/** 원본·첨부 파일 다운로드용 서명 URL (10분) */
+export async function adminFileUrl(assetId: string): Promise<ActionResult<{ url: string; filename: string }>> {
+  return runAction(async () => {
+    const file = await getAssetUrl(await admin(), assetId, 600);
+    return { url: file.url, filename: file.originalFilename };
+  });
+}
+
+// ---- 포트폴리오 ----
+
+export async function adminStartPortfolioUpload(input: { filename: string; size: number; contentType: string }): Promise<ActionResult<{ key: string; upload: UploadTarget }>> {
+  return runAction(async () => requestPortfolioUpload(await admin(), input));
+}
+
+export async function adminFinishPortfolioUpload(input: { key: string; filename: string }): Promise<ActionResult<{ url: string }>> {
+  return runAction(async () => confirmPortfolioUpload(await admin(), input));
+}
+
+export async function adminSavePortfolio(id: string | null, input: PortfolioInput): Promise<ActionResult> {
+  return runAction(async () => {
+    const actor = await admin();
+    if (id) await updatePortfolio(actor, id, input);
+    else await createPortfolio(actor, input);
+    updateTag(PORTFOLIO_TAG); // 공개 포트폴리오 즉시 반영
+    revalidatePath("/admin/portfolio");
+    return undefined;
+  });
+}
+
+export async function adminDeletePortfolio(id: string): Promise<ActionResult> {
+  return runAction(async () => {
+    await deletePortfolio(await admin(), id);
+    updateTag(PORTFOLIO_TAG);
+    revalidatePath("/admin/portfolio");
+    return undefined;
+  });
+}
+
+// ---- 설정 ----
+
+export async function adminUpdateSettings(input: ContactInfo): Promise<ActionResult> {
+  return runAction(async () => {
+    await updateSiteSettings(await admin(), input);
+    updateTag(SETTINGS_TAG); // 연락처·카카오톡 버튼 즉시 반영
+    revalidatePath("/admin/settings");
+    return undefined;
+  });
+}
+
+export async function adminCleanupFiles(): Promise<ActionResult<{ unlinked: number; untracked: number }>> {
+  return runAction(async () => cleanupOrphanAssets(await admin()));
+}

@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import type { AssetType } from "@/generated/prisma/enums";
-import { isAdmin, NotFoundError, requireUser, type Actor } from "@/lib/auth/actor";
+import { isAdmin, NotFoundError, requireAdmin, requireUser, type Actor } from "@/lib/auth/actor";
 import { getDb } from "@/lib/prisma";
 import { getStorage, isStorageAvailable, type UploadTarget } from "@/lib/storage";
 import { sanitizeDisplayName } from "@/lib/validations/image-upload";
@@ -12,6 +12,7 @@ const ASSET_TYPE_BY_PURPOSE: Record<UploadPurpose, AssetType[]> = {
   "design-original": ["original"],
   "design-preview": ["front_preview", "back_preview"],
   "quote-attachment": ["attachment"],
+  "portfolio-image": [], // 포트폴리오는 services/portfolio.ts (관리자 전용, 공개 버킷)
 };
 
 /** 비회원 첨부는 업로드 후 이 시간 안에 견적에 연결해야 한다 */
@@ -30,7 +31,7 @@ export async function requestUpload(
 ): Promise<{ key: string; upload: UploadTarget }> {
   assertStorage();
   const policy = UPLOAD_POLICIES[input.purpose];
-  if (!policy) throw new ValidationError("잘못된 업로드 요청입니다.");
+  if (!policy || policy.bucket !== "private") throw new ValidationError("잘못된 업로드 요청입니다.");
   if (!policy.allowGuest) requireUser(actor);
   const error = checkUploadRequest(input.purpose, input.filename, input.size);
   if (error) throw new ValidationError(error);
@@ -46,7 +47,7 @@ export async function confirmUpload(
 ) {
   assertStorage();
   const policy = UPLOAD_POLICIES[input.purpose];
-  if (!policy) throw new ValidationError("잘못된 업로드 요청입니다.");
+  if (!policy || policy.bucket !== "private") throw new ValidationError("잘못된 업로드 요청입니다.");
   if (!policy.allowGuest) requireUser(actor);
   const folder = input.purpose === "quote-attachment" ? "quotes" : "designs";
   if (!input.key.startsWith(`${folder}/${ownerSegment(actor)}/`)) throw new ValidationError("잘못된 업로드 요청입니다.");
@@ -123,4 +124,31 @@ export async function getDesignAssetUrls(actor: Actor, designId: string) {
   if (!design) throw new NotFoundError();
   const storage = getStorage();
   return Promise.all(design.assets.map(async (a) => ({ ...a, url: await storage.createSignedUrl(a.filePath, 600) })));
+}
+
+/** 연결 안 된 파일로 보는 기준 — 업로드 후 이 시간이 지나도 견적·디자인에 연결되지 않은 파일 */
+export const ORPHAN_AGE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * 연결 안 된 업로드 파일 정리 (관리자). 
+ * ① DB 기록은 있으나 견적·디자인에 연결되지 않은 지 24시간 지난 파일
+ * ② 저장소에만 있고 DB 기록이 없는 지 24시간 지난 파일 (업로드 후 확인 단계 실패 등)
+ */
+export async function cleanupOrphanAssets(actor: Actor, now = new Date()) {
+  requireAdmin(actor);
+  const cutoff = new Date(now.getTime() - ORPHAN_AGE_MS);
+  const storage = getStorage("private");
+  const stale = await getDb().designAsset.findMany({
+    where: { designId: null, quoteId: null, createdAt: { lt: cutoff } },
+    select: { id: true, filePath: true },
+  });
+  if (stale.length) {
+    await storage.delete(stale.map((a) => a.filePath));
+    await getDb().designAsset.deleteMany({ where: { id: { in: stale.map((a) => a.id) } } });
+  }
+  const known = new Set((await getDb().designAsset.findMany({ select: { filePath: true } })).map((a) => a.filePath));
+  const files = await storage.listAll();
+  const untracked = files.filter((f) => /^(designs|quotes)\//.test(f.key) && !known.has(f.key) && (!f.createdAt || f.createdAt < cutoff)).map((f) => f.key);
+  if (untracked.length) await storage.delete(untracked);
+  return { unlinked: stale.length, untracked: untracked.length };
 }

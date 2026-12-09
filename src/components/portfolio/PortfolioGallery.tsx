@@ -81,6 +81,7 @@ export function PortfolioGallery({ items, categories }: PortfolioGalleryProps) {
                 <div className="relative aspect-[4/5] w-full overflow-hidden bg-secondary">
                   <Image
                     src={item.image}
+                    unoptimized={item.image.startsWith("/api/")}
                     alt={item.title}
                     fill
                     sizes="(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, 50vw"
@@ -117,7 +118,7 @@ export function PortfolioGallery({ items, categories }: PortfolioGalleryProps) {
 
           <div className="relative flex flex-1 items-center justify-center px-14 md:px-24" onClick={(e) => e.stopPropagation()}>
             <div className="relative h-full max-h-[75vh] w-full max-w-3xl">
-              <Image src={current.image} alt={current.title} fill sizes="100vw" className="object-contain" />
+              <Image src={current.image} alt={current.title} fill sizes="100vw" className="object-contain" unoptimized={current.image.startsWith("/api/")} />
             </div>
             {filtered.length > 1 && (
               <>

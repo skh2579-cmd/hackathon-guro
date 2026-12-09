@@ -1,4 +1,7 @@
 import "server-only";
+import type { Prisma } from "@/generated/prisma/client";
+import { pageArgs, paged } from "@/lib/utils/pagination";
+import { logActivity } from "./activity";
 import type { OrderStatus } from "@/generated/prisma/enums";
 import { isAdmin, NotFoundError, requireAdmin, requireUser, type Actor } from "@/lib/auth/actor";
 import { getDb } from "@/lib/prisma";
@@ -53,6 +56,7 @@ export async function convertQuoteToOrder(
       },
     });
     await tx.quoteRequest.update({ where: { id: quote.id }, data: { status: "converted" } });
+    await logActivity(tx, actor, { action: "quote.convert", targetType: "order", targetId: order.id, summary: `${quote.quoteNumber} → 주문 ${order.orderNumber} 전환 (${totalAmount.toLocaleString()}원)` });
     return order;
   });
 }
@@ -83,16 +87,51 @@ export async function getOrder(actor: Actor, id: string) {
 
 // ---- 관리자 (spec §9.5, §9.6) ----
 
-export async function listAllOrders(actor: Actor, filter: { status?: OrderStatus } = {}) {
+export async function listAllOrders(actor: Actor, opts: { status?: OrderStatus; search?: string; page?: number } = {}) {
   requireAdmin(actor);
-  return getDb().order.findMany({
-    where: filter.status ? { orderStatus: filter.status } : undefined,
-    orderBy: { createdAt: "desc" },
-    include: { customer: { select: { companyName: true, contactName: true } } },
-  });
+  const page = opts.page ?? 1;
+  const q = opts.search?.trim();
+  const where: Prisma.OrderWhereInput = {
+    ...(opts.status ? { orderStatus: opts.status } : {}),
+    ...(q
+      ? {
+          OR: [
+            { orderNumber: { contains: q, mode: "insensitive" } },
+            { customer: { contactName: { contains: q, mode: "insensitive" } } },
+            { customer: { companyName: { contains: q, mode: "insensitive" } } },
+          ],
+        }
+      : {}),
+  };
+  const [items, total] = await Promise.all([
+    getDb().order.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      ...pageArgs(page),
+      include: { customer: { select: { companyName: true, contactName: true } }, items: { select: { clothingType: true, printSide: true } } },
+    }),
+    getDb().order.count({ where }),
+  ]);
+  return paged(items, total, page);
 }
 
-/** 주문 상태 변경 + 이력 기록 (변경 전/후, 변경 관리자, 시간, 메모) */
+/** 주문 상세 (관리자) — 고객, 견적, 작업 항목, 상태 변경 이력 */
+export async function getOrderForAdmin(actor: Actor, id: string) {
+  requireAdmin(actor);
+  const order = await getDb().order.findUnique({
+    where: { id },
+    include: {
+      customer: true,
+      quote: { select: { id: true, quoteNumber: true } },
+      items: { include: { design: { select: { id: true, designNumber: true, frontPreviewPath: true } } } },
+      statusLogs: { orderBy: { createdAt: "desc" }, include: { changedBy: { select: { name: true, email: true } } } },
+    },
+  });
+  if (!order) throw new NotFoundError();
+  return order;
+}
+
+/** 주문 상태 변경 + 이력 기록 (변경 전/후, 변경 관리자, 시간, 메모 — spec §9.6) */
 export async function updateOrderStatus(actor: Actor, id: string, newStatus: OrderStatus, memo?: string | null) {
   const admin = requireAdmin(actor);
   const status = requireOneOf(newStatus, ORDER_STATUSES, "주문 상태");
@@ -110,11 +149,25 @@ export async function updateOrderStatus(actor: Actor, id: string, newStatus: Ord
         },
       },
     });
+    await logActivity(tx, actor, { action: "order.status", targetType: "order", targetId: id, summary: `${current.orderNumber}: 상태 ${current.orderStatus} → ${status}` });
     return updated;
   });
 }
 
-export async function updateOrderMemo(actor: Actor, id: string, adminMemo: string | null) {
+/** 납기일·관리자 메모 수정 */
+export async function updateOrder(actor: Actor, id: string, input: { dueDate?: Date | null; adminMemo?: string | null }) {
   requireAdmin(actor);
-  return getDb().order.update({ where: { id }, data: { adminMemo: optionalText(adminMemo, 5000) } });
+  return getDb().$transaction(async (tx) => {
+    const current = await tx.order.findUnique({ where: { id } });
+    if (!current) throw new NotFoundError();
+    const updated = await tx.order.update({
+      where: { id },
+      data: {
+        dueDate: input.dueDate === undefined ? undefined : input.dueDate,
+        adminMemo: input.adminMemo === undefined ? undefined : optionalText(input.adminMemo, 5000),
+      },
+    });
+    await logActivity(tx, actor, { action: "order.update", targetType: "order", targetId: id, summary: `${current.orderNumber}: 납기·메모 수정` });
+    return updated;
+  });
 }

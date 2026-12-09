@@ -1,4 +1,7 @@
 import "server-only";
+import type { Prisma } from "@/generated/prisma/client";
+import { pageArgs, paged } from "@/lib/utils/pagination";
+import { logActivity } from "./activity";
 import type { InquiryStatus } from "@/generated/prisma/enums";
 import { NotFoundError, ownerFilter, requireAdmin, requireUser, type Actor } from "@/lib/auth/actor";
 import { getDb } from "@/lib/prisma";
@@ -41,22 +44,60 @@ export async function getInquiry(actor: Actor, id: string) {
 
 // ---- 관리자 (spec §9.7) ----
 
-export async function listAllInquiries(actor: Actor, filter: { status?: InquiryStatus } = {}) {
+export async function listAllInquiries(actor: Actor, opts: { status?: InquiryStatus; search?: string; page?: number } = {}) {
   requireAdmin(actor);
-  return getDb().inquiry.findMany({
-    where: filter.status ? { status: filter.status } : undefined,
-    orderBy: { createdAt: "desc" },
-    include: { customer: { select: { companyName: true, contactName: true } } },
-  });
+  const page = opts.page ?? 1;
+  const q = opts.search?.trim();
+  const where: Prisma.InquiryWhereInput = {
+    ...(opts.status ? { status: opts.status } : {}),
+    ...(q
+      ? {
+          OR: [
+            { subject: { contains: q, mode: "insensitive" } },
+            { customer: { contactName: { contains: q, mode: "insensitive" } } },
+            { customer: { companyName: { contains: q, mode: "insensitive" } } },
+          ],
+        }
+      : {}),
+  };
+  const [items, total] = await Promise.all([
+    getDb().inquiry.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      ...pageArgs(page),
+      include: { customer: { select: { companyName: true, contactName: true } }, assignedTo: { select: { name: true } } },
+    }),
+    getDb().inquiry.count({ where }),
+  ]);
+  return paged(items, total, page);
 }
 
-export async function updateInquiry(actor: Actor, id: string, input: { status?: InquiryStatus; adminMemo?: string | null }) {
+export async function getInquiryForAdmin(actor: Actor, id: string) {
   requireAdmin(actor);
-  return getDb().inquiry.update({
+  const inquiry = await getDb().inquiry.findUnique({
     where: { id },
-    data: {
+    include: { customer: true, user: { select: { email: true } }, assignedTo: { select: { id: true, name: true } } },
+  });
+  if (!inquiry) throw new NotFoundError();
+  return inquiry;
+}
+
+/** 문의 처리 — 상태·답변 메모 변경. 처리한 관리자를 담당자로 기록 (spec §9.7 처리 담당자) */
+export async function updateInquiry(actor: Actor, id: string, input: { status?: InquiryStatus; adminMemo?: string | null }) {
+  const admin = requireAdmin(actor);
+  return getDb().$transaction(async (tx) => {
+    const current = await tx.inquiry.findUnique({ where: { id } });
+    if (!current) throw new NotFoundError();
+    const data = {
       status: input.status === undefined ? undefined : requireOneOf(input.status, INQUIRY_STATUSES, "문의 상태"),
       adminMemo: input.adminMemo === undefined ? undefined : optionalText(input.adminMemo, 5000),
-    },
+      assignedToId: admin.userId,
+    };
+    const updated = await tx.inquiry.update({ where: { id }, data });
+    const changes: string[] = [];
+    if (data.status !== undefined && data.status !== current.status) changes.push(`상태 ${current.status} → ${data.status}`);
+    if (data.adminMemo !== undefined && data.adminMemo !== current.adminMemo) changes.push("답변 메모 수정");
+    if (changes.length) await logActivity(tx, actor, { action: "inquiry.update", targetType: "inquiry", targetId: id, summary: `문의 "${current.subject.slice(0, 40)}": ${changes.join(", ")}` });
+    return updated;
   });
 }

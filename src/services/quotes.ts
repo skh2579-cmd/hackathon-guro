@@ -1,4 +1,7 @@
 import "server-only";
+import type { Prisma } from "@/generated/prisma/client";
+import { pageArgs, paged } from "@/lib/utils/pagination";
+import { logActivity } from "./activity";
 import type { PrintSideOption, QuoteStatus } from "@/generated/prisma/enums";
 import { NotFoundError, ownerFilter, requireAdmin, requireUser, type Actor } from "@/lib/auth/actor";
 import { getDb } from "@/lib/prisma";
@@ -90,13 +93,50 @@ export async function getQuote(actor: Actor, id: string) {
 
 // ---- 관리자 (spec §7.5, §9.4) ----
 
-export async function listAllQuotes(actor: Actor, filter: { status?: QuoteStatus } = {}) {
+export async function listAllQuotes(actor: Actor, opts: { status?: QuoteStatus; search?: string; page?: number } = {}) {
   requireAdmin(actor);
-  return getDb().quoteRequest.findMany({
-    where: filter.status ? { status: filter.status } : undefined,
-    orderBy: { createdAt: "desc" },
-    include: { customer: { select: { companyName: true, contactName: true } } },
+  const page = opts.page ?? 1;
+  const q = opts.search?.trim();
+  const where: Prisma.QuoteRequestWhereInput = {
+    ...(opts.status ? { status: opts.status } : {}),
+    ...(q
+      ? {
+          OR: [
+            { quoteNumber: { contains: q, mode: "insensitive" } },
+            { customer: { contactName: { contains: q, mode: "insensitive" } } },
+            { customer: { companyName: { contains: q, mode: "insensitive" } } },
+            { customer: { phone: { contains: q } } },
+          ],
+        }
+      : {}),
+  };
+  const [items, total] = await Promise.all([
+    getDb().quoteRequest.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      ...pageArgs(page),
+      include: { customer: { select: { companyName: true, contactName: true } }, design: { select: { designNumber: true } }, _count: { select: { attachments: true } } },
+    }),
+    getDb().quoteRequest.count({ where }),
+  ]);
+  return paged(items, total, page);
+}
+
+/** 견적 상세 (관리자) — 고객, 디자인, 첨부, 주문, 작업 이력 */
+export async function getQuoteForAdmin(actor: Actor, id: string) {
+  requireAdmin(actor);
+  const quote = await getDb().quoteRequest.findUnique({
+    where: { id },
+    include: {
+      customer: true,
+      user: { select: { email: true, name: true } },
+      design: { include: { assets: { select: { id: true, assetType: true, originalFilename: true, fileSize: true } } } },
+      order: { select: { id: true, orderNumber: true, orderStatus: true } },
+      attachments: { select: { id: true, originalFilename: true, fileSize: true, mimeType: true } },
+    },
   });
+  if (!quote) throw new NotFoundError();
+  return quote;
 }
 
 export async function updateQuote(
@@ -105,15 +145,23 @@ export async function updateQuote(
   input: { status?: QuoteStatus; quotedAmount?: number | null; adminMemo?: string | null },
 ) {
   requireAdmin(actor);
-  const current = await getDb().quoteRequest.findUnique({ where: { id } });
-  if (!current) throw new NotFoundError();
-  if (current.status === "converted") throw new ValidationError("주문으로 전환된 견적은 수정할 수 없습니다.");
-  return getDb().quoteRequest.update({
-    where: { id },
-    data: {
+  return getDb().$transaction(async (tx) => {
+    const current = await tx.quoteRequest.findUnique({ where: { id } });
+    if (!current) throw new NotFoundError();
+    if (current.status === "converted") throw new ValidationError("주문으로 전환된 견적은 수정할 수 없습니다.");
+    const data = {
       status: input.status === undefined ? undefined : requireOneOf(input.status, EDITABLE_QUOTE_STATUSES, "견적 상태"),
       quotedAmount: input.quotedAmount === undefined ? undefined : optionalAmount(input.quotedAmount, "견적 금액"),
       adminMemo: input.adminMemo === undefined ? undefined : optionalText(input.adminMemo, 5000),
-    },
+    };
+    const updated = await tx.quoteRequest.update({ where: { id }, data });
+    const changes: string[] = [];
+    if (data.status !== undefined && data.status !== current.status) changes.push(`상태 ${current.status} → ${data.status}`);
+    if (data.quotedAmount !== undefined && data.quotedAmount !== current.quotedAmount) changes.push(`금액 ${current.quotedAmount ?? "-"} → ${data.quotedAmount ?? "-"}`);
+    if (data.adminMemo !== undefined && data.adminMemo !== current.adminMemo) changes.push("상담 메모 수정");
+    if (changes.length) {
+      await logActivity(tx, actor, { action: "quote.update", targetType: "quote", targetId: id, summary: `${current.quoteNumber}: ${changes.join(", ")}` });
+    }
+    return updated;
   });
 }

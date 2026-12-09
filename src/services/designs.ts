@@ -1,4 +1,6 @@
 import "server-only";
+import { pageArgs, paged } from "@/lib/utils/pagination";
+import { logActivity } from "./activity";
 import type { Prisma } from "@/generated/prisma/client";
 import { CANVAS_VERSION } from "@/constants/design-studio";
 import { NotFoundError, ownerFilter, requireAdmin, requireUser, type Actor } from "@/lib/auth/actor";
@@ -112,13 +114,57 @@ export async function deleteDesign(actor: Actor, id: string) {
 
 // ---- 관리자 (spec §9.8) ----
 
-export async function listAllDesigns(actor: Actor) {
+export async function listAllDesigns(actor: Actor, opts: { status?: "draft" | "submitted" | "approved"; search?: string; page?: number } = {}) {
   requireAdmin(actor);
-  return getDb().design.findMany({ orderBy: { updatedAt: "desc" }, include: { user: { select: { name: true, email: true } } } });
+  const page = opts.page ?? 1;
+  const q = opts.search?.trim();
+  const where: Prisma.DesignWhereInput = {
+    ...(opts.status ? { status: opts.status } : {}),
+    ...(q
+      ? {
+          OR: [
+            { designNumber: { contains: q, mode: "insensitive" } },
+            { user: { name: { contains: q, mode: "insensitive" } } },
+            { user: { email: { contains: q, mode: "insensitive" } } },
+          ],
+        }
+      : {}),
+  };
+  const [items, total] = await Promise.all([
+    getDb().design.findMany({
+      where,
+      orderBy: { updatedAt: "desc" },
+      ...pageArgs(page),
+      include: { user: { select: { name: true, email: true } }, _count: { select: { quoteRequests: true, orderItems: true } } },
+    }),
+    getDb().design.count({ where }),
+  ]);
+  return paged(items, total, page);
 }
 
-/** 최종 승인 디자인 지정 */
+/** 디자인 상세 (관리자) — 파일, 연결된 견적·주문 */
+export async function getDesignForAdmin(actor: Actor, id: string) {
+  requireAdmin(actor);
+  const design = await getDb().design.findUnique({
+    where: { id },
+    include: {
+      user: { select: { name: true, email: true } },
+      customer: { select: { id: true, contactName: true, companyName: true } },
+      assets: { orderBy: { createdAt: "asc" } },
+      quoteRequests: { select: { id: true, quoteNumber: true, status: true } },
+      orderItems: { select: { order: { select: { id: true, orderNumber: true, orderStatus: true } } } },
+    },
+  });
+  if (!design) throw new NotFoundError();
+  return design;
+}
+
+/** 최종 승인 디자인 지정 (승인 후 고객은 수정 불가) */
 export async function approveDesign(actor: Actor, id: string) {
   requireAdmin(actor);
-  return getDb().design.update({ where: { id }, data: { status: "approved" } });
+  return getDb().$transaction(async (tx) => {
+    const design = await tx.design.update({ where: { id }, data: { status: "approved" } });
+    await logActivity(tx, actor, { action: "design.approve", targetType: "design", targetId: id, summary: `${design.designNumber}: 최종 승인 디자인 지정` });
+    return design;
+  });
 }

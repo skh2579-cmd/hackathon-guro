@@ -2,7 +2,7 @@
 import { UPLOAD_LIMITS } from "@/constants/design-studio";
 import { detectImageType, getExtension } from "./image-upload";
 
-export type UploadPurpose = "design-original" | "design-preview" | "quote-attachment";
+export type UploadPurpose = "design-original" | "design-preview" | "quote-attachment" | "portfolio-image";
 
 export type DetectedType = "image/png" | "image/jpeg" | "image/webp" | "application/pdf" | "image/vnd.adobe.photoshop" | "application/postscript";
 
@@ -12,19 +12,26 @@ type Policy = {
   maxBytes: number;
   /** 비회원 업로드 허용 여부 */
   allowGuest: boolean;
+  /** 관리자 전용 */
+  adminOnly?: boolean;
+  /** 저장 버킷 — public 은 누구나 볼 수 있는 고정 URL (포트폴리오) */
+  bucket: "private" | "public";
 };
 
 const IMAGE_TYPES = { "image/png": ["png"], "image/jpeg": ["jpg", "jpeg"], "image/webp": ["webp"] } as const;
 
 export const UPLOAD_POLICIES: Record<UploadPurpose, Policy> = {
-  "design-original": { types: IMAGE_TYPES, maxBytes: UPLOAD_LIMITS.maxBytes, allowGuest: false },
-  "design-preview": { types: { "image/png": ["png"] }, maxBytes: 5 * 1024 * 1024, allowGuest: false },
+  "design-original": { types: IMAGE_TYPES, maxBytes: UPLOAD_LIMITS.maxBytes, allowGuest: false, bucket: "private" },
+  "design-preview": { types: { "image/png": ["png"] }, maxBytes: 5 * 1024 * 1024, allowGuest: false, bucket: "private" },
   // 견적 첨부: 이미지 + PDF + PSD + AI(Illustrator — PDF 또는 PostScript 기반)
   "quote-attachment": {
     types: { ...IMAGE_TYPES, "application/pdf": ["pdf", "ai"], "image/vnd.adobe.photoshop": ["psd"], "application/postscript": ["ai", "eps"] },
     maxBytes: UPLOAD_LIMITS.maxBytes,
     allowGuest: true,
+    bucket: "private",
   },
+  // 포트폴리오 이미지 (spec §9.9) — 관리자 전용, 공개 버킷
+  "portfolio-image": { types: IMAGE_TYPES, maxBytes: UPLOAD_LIMITS.maxBytes, allowGuest: false, adminOnly: true, bucket: "public" },
 };
 
 export const MAX_QUOTE_ATTACHMENTS = 5;
@@ -72,7 +79,7 @@ export function checkUploadedFile(purpose: UploadPurpose, filename: string, size
 /** 저장소 키: <용도>/<소유자>/<uuid>.<확장자> — 원본 파일명은 키에 쓰지 않는다 */
 export function buildStorageKey(purpose: UploadPurpose, owner: string, id: string, filename: string): string {
   const ext = getExtension(filename);
-  const folder = purpose === "quote-attachment" ? "quotes" : "designs";
+  const folder = purpose === "quote-attachment" ? "quotes" : purpose === "portfolio-image" ? "portfolio" : "designs";
   const safeOwner = owner.replace(/[^A-Za-z0-9_-]/g, "");
   return `${folder}/${safeOwner}/${id.replace(/[^A-Za-z0-9-]/g, "")}.${ext}`;
 }
