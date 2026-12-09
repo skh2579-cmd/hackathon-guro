@@ -27,7 +27,7 @@ async function Content() {
   return (
     <ul className="flex flex-col gap-4">
       {orders.map((o) => (
-        <li key={o.id} className="border border-line bg-secondary p-5 md:p-6">
+        <li key={o.id} className="rounded-[1.5rem] border border-primary/10 bg-secondary p-5 md:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <span className="font-semibold text-primary">{o.orderNumber}</span>
@@ -38,7 +38,7 @@ async function Content() {
           {o.items.map((item) => {
             const preview = item.designId ? previews.get(item.designId) : undefined;
             return (
-              <div key={item.id} className="flex gap-4 border-t border-line pt-4">
+              <div key={item.id} className="flex gap-4 border-t border-primary/10 pt-4">
                 {preview?.url && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={preview.url} alt={`${preview.number} 미리보기`} className="h-24 w-20 shrink-0 bg-background object-cover" />
@@ -52,7 +52,7 @@ async function Content() {
               </div>
             );
           })}
-          <dl className="mt-4 grid grid-cols-2 gap-4 border-t border-line pt-4 md:grid-cols-4">
+          <dl className="mt-4 grid grid-cols-2 gap-4 border-t border-primary/10 pt-4 md:grid-cols-4">
             <Info label="주문 금액">{formatKRW(o.totalAmount)}</Info>
             <Info label="납기 예정일">{formatDay(o.dueDate)}</Info>
           </dl>

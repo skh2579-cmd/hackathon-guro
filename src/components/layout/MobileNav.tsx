@@ -55,19 +55,19 @@ export function MobileNav() {
       <div
         id="mobile-menu"
         hidden={!open}
-        className="fixed inset-0 z-40 overflow-y-auto bg-secondary px-5 pt-24 pb-10 md:px-10"
+        className="fixed inset-0 z-40 overflow-y-auto bg-background px-5 pt-24 pb-10 md:px-10"
       >
         <nav aria-label="모바일 메뉴">
           <ul className="flex flex-col">
             {MAIN_NAV.map((item) => {
               const active = isActivePath(pathname, item.href);
               return (
-                <li key={item.href} className="border-b border-line">
+                <li key={item.href} className="border-b border-primary/10">
                   <Link
                     href={item.href}
                     onClick={close}
                     aria-current={active ? "page" : undefined}
-                    className={`block py-5 text-xl font-medium tracking-[0.12em] ${
+                    className={`block py-5 font-display text-2xl ${
                       active ? "text-primary" : "text-sub"
                     }`}
                   >
@@ -81,7 +81,7 @@ export function MobileNav() {
         <Link
           href={QUOTE_CTA.href}
           onClick={close}
-          className="mt-10 flex h-14 items-center justify-center bg-primary text-sm font-medium tracking-wider text-secondary"
+          className="mt-10 flex h-14 items-center justify-center rounded-full bg-primary text-sm font-medium text-secondary"
         >
           {QUOTE_CTA.label}
         </Link>

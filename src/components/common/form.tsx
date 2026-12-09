@@ -3,7 +3,7 @@ import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTML
 import type { PrivacyNotice } from "@/constants/privacy";
 
 const control =
-  "w-full border border-line bg-secondary px-4 text-[15px] text-primary outline-none transition-colors placeholder:text-sub/60 focus:border-primary disabled:opacity-50";
+  "w-full rounded-2xl border border-primary/10 bg-secondary px-4 text-[15px] text-primary outline-none transition-colors placeholder:text-sub/60 focus:border-primary/40 disabled:opacity-50";
 
 export function Field({ label, required, hint, children, htmlFor }: { label: string; required?: boolean; hint?: ReactNode; children: ReactNode; htmlFor: string }) {
   return (
@@ -35,7 +35,7 @@ export function SubmitButton({ pending, children, className = "" }: { pending: b
     <button
       type="submit"
       disabled={pending}
-      className={`flex h-14 w-full items-center justify-center bg-primary text-sm font-medium tracking-wider text-secondary transition-opacity hover:opacity-80 disabled:opacity-50 ${className}`}
+      className={`flex h-14 w-full items-center justify-center rounded-full bg-primary text-sm font-medium text-secondary transition-colors hover:bg-[#2a2a2a] disabled:opacity-50 ${className}`}
     >
       {pending ? "처리 중…" : children}
     </button>
@@ -44,7 +44,7 @@ export function SubmitButton({ pending, children, className = "" }: { pending: b
 
 export function FormMessage({ type, children }: { type: "error" | "success"; children: ReactNode }) {
   return (
-    <p role={type === "error" ? "alert" : "status"} className={`whitespace-pre-line px-4 py-3 text-sm ${type === "error" ? "bg-red-50 text-red-700" : "bg-secondary text-primary"}`}>
+    <p role={type === "error" ? "alert" : "status"} className={`whitespace-pre-line rounded-2xl px-4 py-3 text-sm ${type === "error" ? "bg-red-50 text-red-700" : "bg-secondary text-primary"}`}>
       {children}
     </p>
   );
@@ -65,7 +65,7 @@ export function Honeypot({ value, onChange }: { value: string; onChange: (v: str
 /** 개인정보 수집·이용 동의 (spec §7.2, §11.5) */
 export function PrivacyConsent({ notice, checked, onChange, id }: { notice: PrivacyNotice; checked: boolean; onChange: (v: boolean) => void; id: string }) {
   return (
-    <div className="flex flex-col gap-3 border border-line bg-secondary p-5">
+    <div className="flex flex-col gap-3 rounded-[1.5rem] border border-primary/10 bg-secondary p-5">
       <p className="text-sm font-semibold text-primary">개인정보 수집·이용 동의 (필수)</p>
       <dl className="grid grid-cols-[72px_1fr] gap-x-3 gap-y-1.5 text-xs leading-relaxed text-sub">
         <dt className="text-primary">수집 항목</dt>

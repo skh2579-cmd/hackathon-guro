@@ -78,7 +78,7 @@ export function PortfolioGallery({ items, categories }: PortfolioGalleryProps) {
                 className="group flex w-full flex-col gap-3 text-left"
                 aria-label={`${item.title} 크게 보기`}
               >
-                <div className="relative aspect-[4/5] w-full overflow-hidden bg-secondary">
+                <div className="relative aspect-[4/5] w-full overflow-hidden rounded-[1.5rem] bg-secondary">
                   <Image
                     src={item.image}
                     unoptimized={item.image.startsWith("/api/")}
@@ -87,7 +87,7 @@ export function PortfolioGallery({ items, categories }: PortfolioGalleryProps) {
                     sizes="(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, 50vw"
                     className="object-cover transition-transform duration-500 group-hover:scale-105"
                   />
-                  {item.isSample && <SampleBadge className="absolute top-3 left-3" />}
+                  {item.isSample && <SampleBadge className="absolute bottom-4 left-4" />}
                 </div>
                 <div className="flex flex-col gap-1">
                   <p className="text-xs text-accent">{item.category}</p>
@@ -111,8 +111,8 @@ export function PortfolioGallery({ items, categories }: PortfolioGalleryProps) {
             <p className="text-sm text-secondary/60">
               {(openIndex ?? 0) + 1} / {filtered.length}
             </p>
-            <button type="button" onClick={close} className="h-10 px-2 text-sm tracking-wider" aria-label="닫기">
-              CLOSE ✕
+            <button type="button" onClick={close} className="rounded-full h-10 px-2 text-sm tracking-wider" aria-label="닫기">
+              닫기 ✕
             </button>
           </div>
 

@@ -51,7 +51,7 @@ async function QuoteFormSection({ searchParams }: { searchParams: Promise<{ desi
 export default function QuotePage({ searchParams }: PageProps<"/quote">) {
   return (
     <>
-      <PageHero eyebrow="QUOTE" title="QUOTE" description="의류 종류와 수량, 인쇄 위치를 알려주시면 확인 후 견적을 안내해 드립니다. 1장부터 문의할 수 있습니다." />
+      <PageHero title="Quote" lead="온라인 견적 문의" description="의류 종류와 수량, 인쇄 위치를 알려주시면 확인 후 견적을 안내해 드립니다. 1장부터 문의할 수 있습니다." />
       <section className="py-16 md:py-24">
         <Container>
           <div className="mx-auto max-w-3xl">

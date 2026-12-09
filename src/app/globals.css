@@ -13,6 +13,12 @@
   --font-sans: var(--font-geist-sans), var(--font-noto-kr), ui-sans-serif,
     system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  /* 영문 제목: 부드러운 세리프, 한글은 Noto Sans KR 로 대체 */
+  --font-display: var(--font-young-serif), var(--font-noto-kr), Georgia, serif;
+
+  /* 부드러운 모서리 — 크기별 위계 */
+  --radius-soft: 1.25rem;
+  --radius-panel: 2rem;
 }
 
 body {
@@ -20,4 +26,17 @@ body {
   color: var(--color-foreground);
   font-family: var(--font-sans);
   word-break: keep-all;
+}
+
+/* 키보드 포커스 표시 */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

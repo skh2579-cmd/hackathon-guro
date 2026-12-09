@@ -30,7 +30,7 @@ export function SavedDesigns({ items, currentId, busy, onLoad, onDelete }: Saved
         <span className="text-xs text-sub">{items.length}개</span>
       </div>
       {items.length === 0 ? (
-        <p className="border border-dashed border-line px-4 py-6 text-center text-sm text-sub">저장된 디자인이 없습니다.</p>
+        <p className="rounded-[1.5rem] border border-dashed border-primary/15 px-4 py-6 text-center text-sm text-sub">저장된 디자인이 없습니다.</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {items.map((item) => {
@@ -39,8 +39,8 @@ export function SavedDesigns({ items, currentId, busy, onLoad, onDelete }: Saved
             const thumb = thumbs.get(id);
             const color = SHIRT_COLORS.find((c) => c.id === item.design.shirt_color)?.label ?? item.design.shirt_color;
             return (
-              <li key={id} className={`flex items-center gap-3 border p-2 ${current ? "border-primary bg-secondary" : "border-line bg-secondary"}`}>
-                <div className="h-16 w-14 shrink-0 bg-background">
+              <li key={id} className={`flex items-center gap-3 rounded-2xl border p-2 ${current ? "border-primary/40 bg-secondary" : "border-primary/10 bg-secondary"}`}>
+                <div className="h-16 w-14 shrink-0 overflow-hidden rounded-xl bg-background">
                   {thumb && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={thumb} alt="" className="h-full w-full object-cover" />
@@ -58,7 +58,7 @@ export function SavedDesigns({ items, currentId, busy, onLoad, onDelete }: Saved
                     type="button"
                     disabled={busy}
                     onClick={() => onLoad(item)}
-                    className="h-8 border border-primary px-3 text-xs text-primary hover:bg-primary hover:text-secondary disabled:opacity-40"
+                    className="rounded-full h-8 border border-primary px-3 text-xs text-primary hover:bg-primary hover:text-secondary disabled:opacity-40"
                   >
                     불러오기
                   </button>
@@ -66,7 +66,7 @@ export function SavedDesigns({ items, currentId, busy, onLoad, onDelete }: Saved
                     type="button"
                     disabled={busy}
                     onClick={() => onDelete(item)}
-                    className="h-8 px-3 text-xs text-sub hover:text-primary disabled:opacity-40"
+                    className="rounded-full h-8 px-3 text-xs text-sub hover:text-primary disabled:opacity-40"
                   >
                     삭제
                   </button>

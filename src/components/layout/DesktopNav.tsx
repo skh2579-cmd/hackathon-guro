@@ -10,7 +10,7 @@ export function DesktopNav() {
 
   return (
     <nav aria-label="주 메뉴" className="hidden lg:block">
-      <ul className="flex items-center gap-7 xl:gap-9">
+      <ul className="flex items-center gap-1 xl:gap-3">
         {MAIN_NAV.map((item) => {
           const active = isActivePath(pathname, item.href);
           return (
@@ -18,8 +18,8 @@ export function DesktopNav() {
               <Link
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className={`text-[13px] font-medium tracking-[0.12em] transition-colors ${
-                  active ? "text-primary" : "text-sub hover:text-primary"
+                className={`rounded-full px-3 py-1.5 text-[13px] font-medium tracking-[0.08em] transition-colors ${
+                  active ? "bg-secondary text-primary" : "text-sub hover:text-primary"
                 }`}
               >
                 {item.label}

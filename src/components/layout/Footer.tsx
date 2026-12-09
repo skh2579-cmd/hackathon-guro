@@ -8,42 +8,38 @@ import { getSiteSettings } from "@/services/cached";
 export async function Footer() {
   const contact = await getSiteSettings();
   return (
-    <footer className="bg-primary text-secondary">
+    <footer className="border-t border-primary/10 bg-secondary text-primary">
       <Container className="flex flex-col gap-12 py-14 md:py-20">
-        <div className="flex flex-col gap-10 md:flex-row md:items-start md:justify-between">
-          <div className="flex flex-col gap-3">
-            <p className="text-xl font-bold tracking-[0.25em]">{SITE.name}</p>
-            <p className="text-sm tracking-[0.15em] text-accent">{SITE.slogan}</p>
-            <p className="text-sm text-secondary/60">{SITE.sloganKo}</p>
-            <ul className="mt-4 flex flex-col gap-1.5 text-sm text-secondary/60">
+        <div className="flex flex-col gap-12 md:flex-row md:items-start md:justify-between">
+          <div className="flex flex-col gap-4">
+            <p className="font-display text-3xl">{SITE.name}</p>
+            <p className="font-display text-lg text-sub">{SITE.sloganDisplay}</p>
+            <ul className="mt-2 flex flex-col gap-1.5 text-sm text-sub">
               {contact.phone && (
                 <li>
-                  T.{" "}
-                  <a href={telHref(contact.phone)} className="hover:text-secondary">
+                  전화{" "}
+                  <a href={telHref(contact.phone)} className="text-primary hover:underline">
                     {contact.phone}
                   </a>
                 </li>
               )}
               {contact.email && (
                 <li>
-                  E.{" "}
-                  <a href={`mailto:${contact.email}`} className="hover:text-secondary">
+                  이메일{" "}
+                  <a href={`mailto:${contact.email}`} className="text-primary hover:underline">
                     {contact.email}
                   </a>
                 </li>
               )}
-              {contact.address && <li>A. {contact.address}</li>}
+              {contact.address && <li>주소 {contact.address}</li>}
             </ul>
           </div>
 
           <nav aria-label="푸터 메뉴">
-            <ul className="grid grid-cols-2 gap-x-10 gap-y-3 sm:grid-cols-4">
+            <ul className="grid grid-cols-2 gap-x-12 gap-y-3 sm:grid-cols-4">
               {MAIN_NAV.map((item) => (
                 <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    className="text-xs tracking-[0.12em] text-secondary/60 transition-colors hover:text-secondary"
-                  >
+                  <Link href={item.href} className="text-xs tracking-[0.08em] text-sub transition-colors hover:text-primary">
                     {item.label}
                   </Link>
                 </li>
@@ -52,9 +48,7 @@ export async function Footer() {
           </nav>
         </div>
 
-        <p className="border-t border-secondary/15 pt-6 text-xs text-secondary/40">
-          © {SITE.name}. All rights reserved.
-        </p>
+        <p className="border-t border-primary/10 pt-6 text-xs text-sub">© {SITE.name}. All rights reserved.</p>
       </Container>
     </footer>
   );

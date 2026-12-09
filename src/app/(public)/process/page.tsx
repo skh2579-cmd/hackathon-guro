@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "PROCESS" };
 export default function ProcessPage() {
   return (
     <>
-      <PageHero eyebrow="PROCESS" title="PROCESS" description="견적 문의부터 출고까지, 투앤아트의 제작 과정을 안내합니다." />
+      <PageHero title="Process" lead="제작 과정" description="견적 문의부터 출고까지, 투앤아트의 제작 과정을 안내합니다." />
 
       <section className="py-20 md:py-28">
         <Container>
@@ -17,9 +17,9 @@ export default function ProcessPage() {
             {PROCESS_STEPS.map((step, i) => (
               <li
                 key={step.title}
-                className="grid gap-3 border-t border-line py-8 last:border-b md:grid-cols-[180px_1fr_1.5fr] md:items-center md:gap-10 md:py-10"
+                className="grid gap-4 border-t border-primary/10 py-8 last:border-b md:grid-cols-[96px_1fr_1.5fr] md:items-center md:gap-10 md:py-10"
               >
-                <span className="text-sm font-medium tracking-widest text-accent">STEP {String(i + 1).padStart(2, "0")}</span>
+                <span className="flex h-14 w-14 items-center justify-center rounded-full border border-primary/15 font-display text-xl text-primary" aria-label={`${i + 1}단계`}>{i + 1}</span>
                 <h2 className="text-2xl font-semibold text-primary md:text-3xl">{step.title}</h2>
                 <p className="text-sm leading-relaxed text-sub md:text-base">{step.description}</p>
               </li>

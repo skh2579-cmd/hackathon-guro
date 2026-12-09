@@ -7,13 +7,13 @@ import { MobileNav } from "./MobileNav";
 
 export function Header() {
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-secondary/95 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-primary/5 bg-background/85 backdrop-blur-md">
       <Container className="flex h-16 items-center justify-between md:h-20">
         {/* 이미지 로고가 준비되면 public/logos 에 추가 후 교체 */}
         <Link
           href="/"
           aria-label={`${SITE.name} 홈`}
-          className="relative z-50 text-lg font-bold tracking-[0.25em] text-primary md:text-xl"
+          className="relative z-50 font-display text-xl text-primary md:text-2xl"
         >
           {SITE.name}
         </Link>
@@ -24,7 +24,7 @@ export function Header() {
           <AccountLink />
           <Link
             href={QUOTE_CTA.href}
-            className="hidden h-10 items-center bg-primary px-5 text-[13px] font-medium tracking-wider text-secondary transition-opacity hover:opacity-80 lg:flex"
+            className="hidden h-10 items-center rounded-full bg-primary px-5 text-[13px] font-medium text-secondary transition-colors hover:bg-[#2a2a2a] lg:flex"
           >
             {QUOTE_CTA.label}
           </Link>

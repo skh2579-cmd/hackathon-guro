@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Noto_Sans_KR } from "next/font/google";
+import { Geist, Geist_Mono, Noto_Sans_KR, Young_Serif } from "next/font/google";
 import { SITE } from "@/constants/site";
 import "./globals.css";
 
@@ -20,6 +20,13 @@ const notoKr = Noto_Sans_KR({
   preload: false,
 });
 
+// 영문 제목용 부드러운 세리프 (참고 디자인: 세리프 영문 헤드라인)
+const display = Young_Serif({
+  variable: "--font-young-serif",
+  subsets: ["latin"],
+  weight: "400",
+});
+
 export const metadata: Metadata = {
   title: {
     template: `%s | ${SITE.name}`,
@@ -32,7 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="ko"
-      className={`${geistSans.variable} ${geistMono.variable} ${notoKr.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${notoKr.variable} ${display.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">{children}</body>
     </html>

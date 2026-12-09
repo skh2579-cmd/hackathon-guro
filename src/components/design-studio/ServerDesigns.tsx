@@ -25,15 +25,15 @@ export function ServerDesigns({ items, currentId, busy, onLoad, onDelete }: Prop
         </Link>
       </div>
       {items.length === 0 ? (
-        <p className="border border-dashed border-line px-4 py-6 text-center text-sm text-sub">계정에 저장된 디자인이 없습니다.</p>
+        <p className="rounded-[1.5rem] border border-dashed border-primary/15 px-4 py-6 text-center text-sm text-sub">계정에 저장된 디자인이 없습니다.</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {items.map((item) => {
             const current = item.id === currentId;
             const color = SHIRT_COLORS.find((c) => c.id === item.shirtColor)?.label ?? item.shirtColor;
             return (
-              <li key={item.id} className={`flex items-center gap-3 border bg-secondary p-2 ${current ? "border-primary" : "border-line"}`}>
-                <div className="h-16 w-14 shrink-0 bg-background">
+              <li key={item.id} className={`flex items-center gap-3 rounded-2xl border bg-secondary p-2 ${current ? "border-primary/40" : "border-primary/10"}`}>
+                <div className="h-16 w-14 shrink-0 overflow-hidden rounded-xl bg-background">
                   {item.previewUrl && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={item.previewUrl} alt="" className="h-full w-full object-cover" />
@@ -52,11 +52,11 @@ export function ServerDesigns({ items, currentId, busy, onLoad, onDelete }: Prop
                     type="button"
                     disabled={busy}
                     onClick={() => onLoad(item.id)}
-                    className="h-8 border border-primary px-3 text-xs text-primary hover:bg-primary hover:text-secondary disabled:opacity-40"
+                    className="rounded-full h-8 border border-primary px-3 text-xs text-primary hover:bg-primary hover:text-secondary disabled:opacity-40"
                   >
                     불러오기
                   </button>
-                  <button type="button" disabled={busy} onClick={() => onDelete(item.id)} className="h-8 px-3 text-xs text-sub hover:text-primary disabled:opacity-40">
+                  <button type="button" disabled={busy} onClick={() => onDelete(item.id)} className="rounded-full h-8 px-3 text-xs text-sub hover:text-primary disabled:opacity-40">
                     삭제
                   </button>
                 </div>

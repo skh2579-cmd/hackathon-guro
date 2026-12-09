@@ -90,20 +90,20 @@ export function QuoteForm({ loggedIn, prefill, designs, initialDesignId, uploads
 
   if (done) {
     return (
-      <div className="flex flex-col items-start gap-6 border border-line bg-secondary p-8 md:p-12">
-        <p className="text-xs font-medium tracking-[0.3em] text-accent">RECEIVED</p>
-        <h2 className="text-2xl font-semibold text-primary md:text-3xl">견적 문의가 접수되었습니다.</h2>
+      <div className="flex flex-col items-start gap-6 rounded-[1.5rem] border border-primary/10 bg-secondary p-8 md:p-12">
+        <h2 className="font-display text-4xl text-primary">Thank you.</h2>
+        <p className="text-lg font-semibold text-primary">견적 문의가 접수되었습니다.</p>
         <p className="text-base text-sub">
           견적 번호 <strong className="text-lg text-primary" data-testid="quote-number">{done}</strong>
         </p>
         <p className="text-sm leading-relaxed text-sub">내용을 확인한 뒤 입력하신 연락처로 안내해 드리겠습니다. 문의하실 때 견적 번호를 알려주세요.</p>
         <div className="flex flex-wrap gap-3">
           {loggedIn ? (
-            <Link href="/mypage/quotes" className="inline-flex h-12 items-center bg-primary px-6 text-sm font-medium text-secondary hover:opacity-80">
+            <Link href="/mypage/quotes" className="rounded-full inline-flex h-12 items-center bg-primary px-6 text-sm font-medium text-secondary hover:opacity-80">
               내 견적 내역 보기
             </Link>
           ) : (
-            <Link href="/signup" className="inline-flex h-12 items-center border border-primary px-6 text-sm font-medium text-primary hover:bg-primary hover:text-secondary">
+            <Link href="/signup" className="rounded-full inline-flex h-12 items-center border border-primary px-6 text-sm font-medium text-primary hover:bg-primary hover:text-secondary">
               회원가입하고 내역 관리하기
             </Link>
           )}
@@ -122,7 +122,7 @@ export function QuoteForm({ loggedIn, prefill, designs, initialDesignId, uploads
       <fieldset className="flex flex-col gap-5">
         <legend className="mb-5 text-lg font-semibold text-primary">고객 정보</legend>
         {!loggedIn && (
-          <p className="-mt-2 bg-secondary px-4 py-3 text-sm text-sub">
+          <p className="-mt-2 rounded-2xl bg-secondary px-4 py-3 text-sm text-sub">
             회원가입 없이 문의할 수 있습니다.{" "}
             <Link href="/login?redirect=/quote" className="font-medium text-primary underline-offset-4 hover:underline">
               로그인
@@ -230,12 +230,12 @@ export function QuoteForm({ loggedIn, prefill, designs, initialDesignId, uploads
                 void onFiles(e.target.files);
                 e.target.value = "";
               }}
-              className="block w-full border border-dashed border-line bg-secondary px-4 py-4 text-sm text-sub file:mr-4 file:border-0 file:bg-primary file:px-4 file:py-2 file:text-sm file:text-secondary disabled:opacity-50"
+              className="block w-full rounded-[1.5rem] border border-dashed border-primary/15 bg-secondary px-4 py-4 text-sm text-sub file:mr-4 file:rounded-full file:border-0 file:bg-primary file:px-4 file:py-2 file:text-sm file:text-secondary disabled:opacity-50"
             />
             {(attachments.length > 0 || uploading > 0) && (
               <ul className="flex flex-col gap-1.5">
                 {attachments.map((a) => (
-                  <li key={a.id} className="flex items-center justify-between bg-secondary px-4 py-2 text-sm">
+                  <li key={a.id} className="flex items-center justify-between rounded-xl bg-secondary px-4 py-2 text-sm">
                     <span className="truncate text-primary">{a.originalFilename}</span>
                     <button type="button" onClick={() => setAttachments((list) => list.filter((x) => x.id !== a.id))} className="ml-3 shrink-0 text-xs text-sub hover:text-primary">
                       삭제
@@ -247,7 +247,7 @@ export function QuoteForm({ loggedIn, prefill, designs, initialDesignId, uploads
             )}
           </Field>
         ) : (
-          <p className="bg-secondary px-4 py-3 text-sm text-sub">디자인 파일은 견적 접수 후 이메일 또는 카카오톡으로 보내주세요.</p>
+          <p className="rounded-2xl bg-secondary px-4 py-3 text-sm text-sub">디자인 파일은 견적 접수 후 이메일 또는 카카오톡으로 보내주세요.</p>
         )}
       </fieldset>
 
@@ -256,7 +256,7 @@ export function QuoteForm({ loggedIn, prefill, designs, initialDesignId, uploads
       {error && <FormMessage type="error">{error}</FormMessage>}
       <SubmitButton pending={pending}>견적 문의 접수</SubmitButton>
       {kakaoUrl && (
-        <div className="flex flex-col items-center gap-3 border-t border-line pt-8 text-sm text-sub">
+        <div className="flex flex-col items-center gap-3 border-t border-primary/10 pt-8 text-sm text-sub">
           빠른 상담이 필요하신가요?
           <KakaoLinkButton url={kakaoUrl} />
         </div>

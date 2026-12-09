@@ -20,7 +20,7 @@ async function Content() {
   return (
     <ul className="flex flex-col gap-4">
       {quotes.map((q) => (
-        <li key={q.id} className="border border-line bg-secondary p-5 md:p-6">
+        <li key={q.id} className="rounded-[1.5rem] border border-primary/10 bg-secondary p-5 md:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <span className="font-semibold text-primary">{q.quoteNumber}</span>

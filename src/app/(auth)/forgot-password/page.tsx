@@ -11,16 +11,16 @@ export default async function ForgotPasswordPage() {
   const contact = await getSiteSettings();
   return (
     <>
-      <AuthHeading eyebrow="PASSWORD" title="비밀번호 찾기" description="온라인 비밀번호 재설정은 준비 중입니다. 아래 연락처로 가입하신 이메일을 알려주시면 확인 후 도와드리겠습니다." />
-      <ul className="flex flex-col border-t border-line">
+      <AuthHeading eyebrow="Forgot password?" title="비밀번호 찾기" description="온라인 비밀번호 재설정은 준비 중입니다. 아래 연락처로 가입하신 이메일을 알려주시면 확인 후 도와드리겠습니다." />
+      <ul className="flex flex-col border-t border-primary/10">
         {contact.phone && (
-          <li className="flex justify-between border-b border-line py-5 text-sm">
+          <li className="flex justify-between border-b border-primary/10 py-5 text-sm">
             <span className="text-sub">전화</span>
             <a href={telHref(contact.phone)} className="font-medium text-primary">{contact.phone}</a>
           </li>
         )}
         {contact.email && (
-          <li className="flex justify-between border-b border-line py-5 text-sm">
+          <li className="flex justify-between border-b border-primary/10 py-5 text-sm">
             <span className="text-sub">이메일</span>
             <a href={`mailto:${contact.email}`} className="font-medium text-primary">{contact.email}</a>
           </li>

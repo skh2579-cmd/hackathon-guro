@@ -34,8 +34,8 @@ async function Summary() {
         ))}
       </ul>
       <div className="mt-8 flex flex-wrap gap-3">
-        <Link href="/quote" className="inline-flex h-12 items-center bg-primary px-6 text-sm font-medium text-secondary hover:opacity-80">견적 문의하기</Link>
-        <Link href="/design-studio" className="inline-flex h-12 items-center border border-primary px-6 text-sm font-medium text-primary hover:bg-primary hover:text-secondary">디자인 시작하기</Link>
+        <Link href="/quote" className="rounded-full inline-flex h-12 items-center bg-primary px-6 text-sm font-medium text-secondary hover:opacity-80">견적 문의하기</Link>
+        <Link href="/design-studio" className="rounded-full inline-flex h-12 items-center border border-primary px-6 text-sm font-medium text-primary hover:bg-primary hover:text-secondary">디자인 시작하기</Link>
       </div>
     </>
   );

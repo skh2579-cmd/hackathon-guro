@@ -10,8 +10,8 @@ export default function DesignStudioPage() {
   return (
     <>
       <PageHero
-        eyebrow="DESIGN STUDIO"
-        title="DESIGN STUDIO"
+        title="Design studio"
+        lead="티셔츠에 직접 디자인해 보세요"
         description="티셔츠 앞면과 뒷면에 원하는 이미지를 올리고, 위치와 크기를 직접 조절해 보세요."
       />
       <section className="py-12 md:py-20">

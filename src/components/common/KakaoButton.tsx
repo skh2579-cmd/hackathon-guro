@@ -24,7 +24,7 @@ export function KakaoLinkButton({ url, className = "" }: { url: string | null; c
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      className={`inline-flex h-12 items-center justify-center gap-2 bg-[#FEE500] px-6 text-sm font-semibold text-[#191919] transition-opacity hover:opacity-85 ${className}`}
+      className={`inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#FEE500] px-6 text-sm font-semibold text-[#191919] transition-opacity hover:opacity-85 ${className}`}
     >
       카카오톡으로 상담하기
     </a>

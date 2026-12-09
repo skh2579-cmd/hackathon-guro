@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 export function MypageTitle({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
   return (
-    <div className="mb-8 flex flex-col gap-3 border-b border-line pb-6 md:flex-row md:items-end md:justify-between">
+    <div className="mb-8 flex flex-col gap-3 border-b border-primary/10 pb-6 md:flex-row md:items-end md:justify-between">
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold tracking-tight text-primary md:text-3xl">{title}</h1>
         {description && <p className="text-sm text-sub">{description}</p>}
@@ -15,10 +15,10 @@ export function MypageTitle({ title, description, action }: { title: string; des
 
 export function EmptyState({ text, href, cta }: { text: string; href?: string; cta?: string }) {
   return (
-    <div className="flex flex-col items-center gap-4 border border-dashed border-line px-6 py-14 text-center">
+    <div className="flex flex-col items-center gap-4 rounded-[1.5rem] border border-dashed border-primary/15 px-6 py-14 text-center">
       <p className="text-sm text-sub">{text}</p>
       {href && cta && (
-        <Link href={href} className="inline-flex h-11 items-center bg-primary px-5 text-sm font-medium text-secondary hover:opacity-80">
+        <Link href={href} className="rounded-full inline-flex h-11 items-center bg-primary px-5 text-sm font-medium text-secondary hover:opacity-80">
           {cta}
         </Link>
       )}

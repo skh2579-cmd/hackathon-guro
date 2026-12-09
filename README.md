@@ -192,4 +192,5 @@ Vercel 프로젝트 → Settings → Environment Variables 에 등록 (값은 �
 | 포트폴리오 이미지 | Supabase Storage | 공개 버킷 `townart-public` | 공개 콘텐츠 — 비공개 버킷의 서명 URL 만료와 공개 페이지 캐시가 맞지 않음 (사용자 승인) |
 | 업무 기록 삭제 | 미정 | 견적·주문·고객 삭제 기능 없음 (상태로 관리), 포트폴리오만 삭제 | 기록 보존 |
 | 테스트 도구 | — | vitest 4 | vitest 5 는 `@types/node` 22 이상 필요 — 기존 `@types/node` 20 유지 |
+| 디자인 톤 (§4) | Premium · Minimal · Clean | 같은 방향에 부드러운 톤 추가: 영문 제목 세리프(Young Serif), 아치·원형 이미지, 알약형 버튼, 둥근 입력칸·패널, 검은 면적 축소 (컬러는 spec §4.2 그대로) | 사용자 요청 (참고 사이트 분위기) |
 | 모바일 메뉴 기준 | — | 1024px(`lg`) 미만 | 메뉴 8개 + CTA 가 768px 폭에서는 한 줄에 다 들어가지 않음 |

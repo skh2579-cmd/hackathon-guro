@@ -6,6 +6,8 @@ export const SITE = {
   name: "TOWNART",
   nameKo: "투앤아트",
   slogan: "YOUR DESIGN, OUR PRINT.",
+  /** 세리프 제목용 표기 (같은 문장, 문장형 대소문자) */
+  sloganDisplay: "Your design, our print.",
   sloganKo: "당신의 디자인을 가장 완벽한 프린팅으로.",
   mainCopy:
     "원하는 디자인을 가장 선명하게, 투앤아트의 전문 프린팅 기술로 완성합니다.",

@@ -31,7 +31,7 @@ export function MobileAccountLinks({ onNavigate }: { onNavigate: () => void }) {
   if (data?.user) {
     return (
       <div className="mt-6 grid grid-cols-2 gap-2">
-        <Link href="/mypage" onClick={onNavigate} className="flex h-12 items-center justify-center border border-line text-sm text-primary">
+        <Link href="/mypage" onClick={onNavigate} className="flex h-12 items-center justify-center rounded-full border border-primary/15 text-sm text-primary">
           마이페이지
         </Link>
         <button
@@ -42,7 +42,7 @@ export function MobileAccountLinks({ onNavigate }: { onNavigate: () => void }) {
             router.push("/");
             router.refresh();
           }}
-          className="flex h-12 items-center justify-center border border-line text-sm text-sub"
+          className="flex h-12 items-center justify-center rounded-full border border-primary/15 text-sm text-sub"
         >
           로그아웃
         </button>
@@ -51,10 +51,10 @@ export function MobileAccountLinks({ onNavigate }: { onNavigate: () => void }) {
   }
   return (
     <div className="mt-6 grid grid-cols-2 gap-2">
-      <Link href="/login" onClick={onNavigate} className="flex h-12 items-center justify-center border border-line text-sm text-primary">
+      <Link href="/login" onClick={onNavigate} className="flex h-12 items-center justify-center rounded-full border border-primary/15 text-sm text-primary">
         로그인
       </Link>
-      <Link href="/signup" onClick={onNavigate} className="flex h-12 items-center justify-center border border-line text-sm text-sub">
+      <Link href="/signup" onClick={onNavigate} className="flex h-12 items-center justify-center rounded-full border border-primary/15 text-sm text-sub">
         회원가입
       </Link>
     </div>

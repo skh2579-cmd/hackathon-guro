@@ -9,8 +9,8 @@ export default function PrintingPage() {
   return (
     <>
       <PageHero
-        eyebrow="PRINTING"
-        title="DTG PRINTING"
+        title="Printing"
+        lead="DTG 인쇄"
         description="판 없이 의류에 직접 인쇄하는 DTG 방식으로 세밀한 그래픽과 풍부한 컬러를 표현합니다."
       />
       <DtgSection />

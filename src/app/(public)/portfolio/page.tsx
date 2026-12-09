@@ -12,7 +12,7 @@ export default async function PortfolioPage() {
   const hasSample = items.some((item) => item.isSample);
   return (
     <>
-      <PageHero eyebrow="PORTFOLIO" title="PORTFOLIO" description="투앤아트의 제작 사례를 작업 유형별로 확인해 보세요." />
+      <PageHero title="Portfolio" lead="제작 사례" description="투앤아트의 제작 사례를 작업 유형별로 확인해 보세요." />
       <section className="py-16 md:py-24">
         <Container className="flex flex-col gap-8">
           {hasSample && (

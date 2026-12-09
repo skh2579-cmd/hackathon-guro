@@ -485,7 +485,7 @@ export function DesignStudio({ uploadsEnabled = true }: { uploadsEnabled?: boole
             인쇄 가능 영역
           </span>
         </div>
-        <div ref={containerRef} className="relative mx-auto w-full max-w-[640px] touch-none select-none overflow-hidden bg-background">
+        <div ref={containerRef} className="relative mx-auto w-full max-w-[640px] touch-none select-none overflow-hidden rounded-[2rem] bg-background">
           <canvas ref={canvasElRef} aria-label="티셔츠 디자인 편집 캔버스" />
           {!ready && (
             <div className="absolute inset-0 flex aspect-[6/7] items-center justify-center text-sm text-sub">편집기를 불러오는 중…</div>
@@ -500,7 +500,7 @@ export function DesignStudio({ uploadsEnabled = true }: { uploadsEnabled?: boole
       <div className="flex flex-col gap-8">
         <section className="flex flex-col gap-3">
           <h2 className="text-sm font-semibold tracking-[0.15em] text-primary">인쇄 면</h2>
-          <div role="tablist" aria-label="인쇄 면" className="grid grid-cols-2">
+          <div role="tablist" aria-label="인쇄 면" className="grid grid-cols-2 gap-1 rounded-full border border-primary/10 bg-secondary p-1">
             {PRINT_SIDES.map((s) => {
               const active = s.id === side;
               return (
@@ -511,8 +511,8 @@ export function DesignStudio({ uploadsEnabled = true }: { uploadsEnabled?: boole
                   aria-selected={active}
                   disabled={disabled}
                   onClick={() => void changeSide(s.id)}
-                  className={`h-12 border text-sm tracking-[0.15em] transition-colors disabled:opacity-50 ${
-                    active ? "border-primary bg-primary text-secondary" : "border-line bg-secondary text-sub hover:text-primary"
+                  className={`h-11 rounded-full text-sm tracking-[0.08em] transition-colors disabled:opacity-50 ${
+                    active ? "bg-primary text-secondary" : "text-sub hover:text-primary"
                   }`}
                 >
                   {s.label} <span className="text-xs">{s.labelKo}</span>
@@ -534,7 +534,7 @@ export function DesignStudio({ uploadsEnabled = true }: { uploadsEnabled?: boole
                   aria-pressed={active}
                   disabled={disabled}
                   onClick={() => void changeColor(c.id)}
-                  className={`flex h-12 items-center gap-2.5 border px-4 text-sm disabled:opacity-50 ${
+                  className={`flex h-12 items-center gap-2.5 rounded-full border px-5 text-sm disabled:opacity-50 ${
                     active ? "border-primary text-primary" : "border-line text-sub hover:text-primary"
                   } bg-secondary`}
                 >
@@ -560,7 +560,7 @@ export function DesignStudio({ uploadsEnabled = true }: { uploadsEnabled?: boole
           />
           <label
             htmlFor="design-upload"
-            className={`flex h-14 cursor-pointer items-center justify-center bg-primary text-sm font-medium tracking-wider text-secondary transition-opacity hover:opacity-80 ${
+            className={`flex h-14 cursor-pointer items-center justify-center rounded-full bg-primary text-sm font-medium text-secondary transition-colors hover:bg-[#2a2a2a] ${
               disabled ? "pointer-events-none opacity-50" : ""
             }`}
           >
@@ -575,7 +575,7 @@ export function DesignStudio({ uploadsEnabled = true }: { uploadsEnabled?: boole
               type="button"
               disabled={disabled || selectedCount === 0}
               onClick={deleteSelected}
-              className="h-11 border border-line bg-secondary text-sm text-primary hover:border-primary disabled:opacity-40"
+              className="h-11 rounded-[1.5rem] border border-primary/10 bg-secondary text-sm text-primary hover:border-primary disabled:opacity-40"
             >
               선택 이미지 삭제
             </button>
@@ -583,7 +583,7 @@ export function DesignStudio({ uploadsEnabled = true }: { uploadsEnabled?: boole
               type="button"
               disabled={disabled || imageCount === 0}
               onClick={resetSide}
-              className="h-11 border border-line bg-secondary text-sm text-primary hover:border-primary disabled:opacity-40"
+              className="h-11 rounded-[1.5rem] border border-primary/10 bg-secondary text-sm text-primary hover:border-primary disabled:opacity-40"
             >
               이 면 초기화
             </button>
@@ -593,19 +593,19 @@ export function DesignStudio({ uploadsEnabled = true }: { uploadsEnabled?: boole
         {message && (
           <p
             role={message.type === "error" ? "alert" : "status"}
-            className={`whitespace-pre-line px-4 py-3 text-sm ${message.type === "error" ? "bg-red-50 text-red-700" : "bg-secondary text-primary"}`}
+            className={`whitespace-pre-line rounded-2xl px-4 py-3 text-sm ${message.type === "error" ? "bg-red-50 text-red-700" : "bg-secondary text-primary"}`}
           >
             {message.text}
           </p>
         )}
 
-        <section className="flex flex-col gap-2 border-t border-line pt-8">
+        <section className="flex flex-col gap-2 border-t border-primary/10 pt-8">
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               disabled={disabled}
               onClick={() => void openPreview()}
-              className="h-12 border border-primary text-sm font-medium text-primary hover:bg-primary hover:text-secondary disabled:opacity-40"
+              className="rounded-full h-12 border border-primary text-sm font-medium text-primary hover:bg-primary hover:text-secondary disabled:opacity-40"
             >
               미리보기
             </button>
@@ -613,7 +613,7 @@ export function DesignStudio({ uploadsEnabled = true }: { uploadsEnabled?: boole
               type="button"
               disabled={disabled}
               onClick={() => void save()}
-              className="h-12 bg-primary text-sm font-medium text-secondary hover:opacity-80 disabled:opacity-40"
+              className="rounded-full h-12 bg-primary text-sm font-medium text-secondary hover:opacity-80 disabled:opacity-40"
             >
               {isSavedDesign ? "변경 내용 저장" : serverSave ? "내 계정에 저장" : "디자인 저장"}
             </button>
@@ -637,7 +637,7 @@ export function DesignStudio({ uploadsEnabled = true }: { uploadsEnabled?: boole
         </section>
 
         {serverDesign && (
-          <Link href={`/quote?design=${serverDesign.id}`} className="flex h-12 items-center justify-center border border-primary text-sm font-medium text-primary hover:bg-primary hover:text-secondary">
+          <Link href={`/quote?design=${serverDesign.id}`} className="rounded-full flex h-12 items-center justify-center border border-primary text-sm font-medium text-primary hover:bg-primary hover:text-secondary">
             이 디자인으로 견적 문의
           </Link>
         )}

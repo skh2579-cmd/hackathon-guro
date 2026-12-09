@@ -16,7 +16,7 @@ async function Content() {
   return (
     <ul className="flex flex-col gap-3">
       {inquiries.map((i) => (
-        <li key={i.id} className="border border-line bg-secondary">
+        <li key={i.id} className="rounded-[1.5rem] border border-primary/10 bg-secondary">
           <details className="group">
             <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 p-5">
               <div className="flex min-w-0 flex-col gap-1">
@@ -26,7 +26,7 @@ async function Content() {
               </div>
               <StatusBadge tone={i.status === "new" || i.status === "checking" ? "accent" : "default"}>{INQUIRY_STATUS_LABELS[i.status]}</StatusBadge>
             </summary>
-            <p className="whitespace-pre-line border-t border-line px-5 py-4 text-sm leading-relaxed text-sub">{i.content}</p>
+            <p className="whitespace-pre-line border-t border-primary/10 px-5 py-4 text-sm leading-relaxed text-sub">{i.content}</p>
           </details>
         </li>
       ))}
@@ -40,7 +40,7 @@ export default function InquiriesPage() {
       <MypageTitle
         title="고객 문의 내역"
         action={
-          <Link href="/contact" className="inline-flex h-11 items-center self-start border border-primary px-5 text-sm text-primary hover:bg-primary hover:text-secondary">
+          <Link href="/contact" className="rounded-full inline-flex h-11 items-center self-start border border-primary px-5 text-sm text-primary hover:bg-primary hover:text-secondary">
             새 문의하기
           </Link>
         }

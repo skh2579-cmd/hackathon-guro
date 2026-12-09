@@ -29,7 +29,7 @@ async function Content() {
   return (
     <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {items.map((d) => (
-        <li key={d.id} className="flex flex-col border border-line bg-secondary">
+        <li key={d.id} className="flex flex-col overflow-hidden rounded-[1.5rem] border border-primary/10 bg-secondary">
           <div className="grid grid-cols-2 gap-px bg-line">
             {[d.front, d.back].map((url, i) => (
               <div key={i} className="aspect-[6/7] bg-background">
@@ -49,10 +49,10 @@ async function Content() {
               {SHIRT_COLORS.find((c) => c.id === d.shirtColor)?.label ?? d.shirtColor} 티셔츠 · 이미지 {d.count}개 · {formatDateTime(d.updatedAt)}
             </p>
             <div className="mt-auto flex items-center gap-2 pt-2">
-              <Link href={`/design-studio?design=${d.id}`} className="inline-flex h-9 items-center border border-primary px-3 text-xs text-primary hover:bg-primary hover:text-secondary">
+              <Link href={`/design-studio?design=${d.id}`} className="rounded-full inline-flex h-9 items-center border border-primary px-3 text-xs text-primary hover:bg-primary hover:text-secondary">
                 편집기에서 열기
               </Link>
-              <Link href={`/quote?design=${d.id}`} className="inline-flex h-9 items-center bg-primary px-3 text-xs text-secondary hover:opacity-80">
+              <Link href={`/quote?design=${d.id}`} className="rounded-full inline-flex h-9 items-center bg-primary px-3 text-xs text-secondary hover:opacity-80">
                 견적 문의
               </Link>
               <span className="ml-auto">{d.status === "draft" && <DeleteDesignButton id={d.id} />}</span>

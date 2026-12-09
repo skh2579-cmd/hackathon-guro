@@ -7,31 +7,24 @@ import { CAPACITY, DTG, DTG_MACHINE } from "@/constants/company";
 export function DtgSection() {
   return (
     <>
-      <section className="py-20 md:py-28">
-        <Container className="grid items-center gap-12 lg:grid-cols-2 lg:gap-20">
-          <SectionHeading eyebrow="DTG PRINT" title="Direct To Garment" description={DTG.summary} />
-          <div className="relative aspect-[4/3] w-full overflow-hidden bg-secondary">
-            <Image
-              src="/images/sample/dtg-detail.svg"
-              alt="DTG 인쇄 샘플 이미지"
-              fill
-              sizes="(min-width: 1024px) 50vw, 100vw"
-              className="object-cover"
-            />
-            <SampleBadge className="absolute top-4 left-4" />
+      <section className="pb-20 md:pb-28">
+        <Container className="grid items-center gap-14 lg:grid-cols-[1.1fr_1fr] lg:gap-24">
+          <SectionHeading en="Direct to garment." title="의류에 직접 인쇄하는 DTG" description={DTG.summary} />
+          <div className="relative mx-auto aspect-[4/5] w-full max-w-[460px] overflow-hidden rounded-t-full bg-secondary">
+            <Image src="/images/sample/dtg-detail.svg" alt="DTG 인쇄 샘플 이미지" fill sizes="(min-width: 1024px) 40vw, 90vw" className="object-cover" />
+            <SampleBadge className="absolute bottom-6 left-1/2 -translate-x-1/2" />
           </div>
         </Container>
       </section>
 
       <section className="bg-secondary py-20 md:py-28">
-        <Container className="flex flex-col gap-12">
-          <SectionHeading eyebrow="FEATURES" title="DTG 인쇄의 특징" />
-          <ul className="grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-4">
-            {DTG.features.map((f, i) => (
-              <li key={f.title} className="flex flex-col gap-4 bg-secondary p-7 md:p-9">
-                <span className="text-sm font-medium tracking-widest text-accent">{String(i + 1).padStart(2, "0")}</span>
-                <h3 className="text-lg font-semibold text-primary md:text-xl">{f.title}</h3>
-                <p className="text-sm leading-relaxed text-sub md:text-base">{f.description}</p>
+        <Container className="grid gap-14 lg:grid-cols-[1fr_1.4fr] lg:gap-24">
+          <SectionHeading en="Fine detail, full color." title="DTG 인쇄의 특징" />
+          <ul className="grid border-t border-primary/10 sm:grid-cols-2 sm:gap-x-12">
+            {DTG.features.map((f) => (
+              <li key={f.title} className="flex flex-col gap-2 border-b border-primary/10 py-7">
+                <h3 className="text-lg font-semibold text-primary">{f.title}</h3>
+                <p className="text-[15px] leading-[1.8] text-sub">{f.description}</p>
               </li>
             ))}
           </ul>
@@ -39,44 +32,38 @@ export function DtgSection() {
       </section>
 
       <section className="py-20 md:py-28">
-        <Container className="grid items-center gap-12 lg:grid-cols-2 lg:gap-20">
-          <div className="relative order-2 aspect-[4/3] w-full overflow-hidden bg-secondary lg:order-1">
-            <Image
-              src="/images/sample/dtg-machine.svg"
-              alt={`${DTG_MACHINE.maker} ${DTG_MACHINE.model} 장비 샘플 일러스트`}
-              fill
-              sizes="(min-width: 1024px) 50vw, 100vw"
-              className="object-cover"
-            />
-            <SampleBadge className="absolute top-4 left-4" />
+        <Container className="grid items-center gap-14 lg:grid-cols-[1fr_1.1fr] lg:gap-24">
+          <div className="relative order-2 mx-auto aspect-square w-full max-w-[440px] overflow-hidden rounded-full bg-secondary lg:order-1">
+            <Image src="/images/sample/dtg-machine.svg" alt={`${DTG_MACHINE.maker} ${DTG_MACHINE.model} 장비 샘플 일러스트`} fill sizes="(min-width: 1024px) 40vw, 90vw" className="object-cover" />
+            <SampleBadge className="absolute bottom-10 left-1/2 -translate-x-1/2" />
           </div>
-          <div className="order-1 flex flex-col gap-8 lg:order-2">
+          <div className="order-1 flex flex-col gap-10 lg:order-2">
             <SectionHeading
-              eyebrow="EQUIPMENT"
-              title={DTG_MACHINE.model}
+              en={`Printed on the ${DTG_MACHINE.model.charAt(0)}${DTG_MACHINE.model.slice(1).toLowerCase()}.`}
+              title={`${DTG_MACHINE.maker} ${DTG_MACHINE.model}`}
               description={`${DTG_MACHINE.maker}에서 개발한 DTG 프린터 ${DTG_MACHINE.model}로 인쇄 작업을 진행합니다.`}
             />
-            <dl className="grid grid-cols-2 border-t border-line pt-8">
-              <div className="flex flex-col gap-2">
-                <dt className="order-2 text-xs text-sub md:text-sm">흰색 의류 · 일일 생산</dt>
-                <dd className="order-1 text-2xl font-semibold text-primary md:text-3xl">{CAPACITY.white}</dd>
+            <dl className="grid grid-cols-2 border-t border-primary/10 pt-8">
+              <div className="flex flex-col gap-1.5">
+                <dt className="order-2 text-xs text-sub md:text-sm">흰색 의류 하루 생산</dt>
+                <dd className="order-1 font-display text-3xl text-primary md:text-4xl">{CAPACITY.white}</dd>
               </div>
-              <div className="flex flex-col gap-2">
-                <dt className="order-2 text-xs text-sub md:text-sm">유색 의류 · 일일 생산</dt>
-                <dd className="order-1 text-2xl font-semibold text-primary md:text-3xl">{CAPACITY.colored}</dd>
+              <div className="flex flex-col gap-1.5">
+                <dt className="order-2 text-xs text-sub md:text-sm">유색 의류 하루 생산</dt>
+                <dd className="order-1 font-display text-3xl text-primary md:text-4xl">{CAPACITY.colored}</dd>
               </div>
             </dl>
           </div>
         </Container>
       </section>
 
-      <section className="bg-primary py-20 md:py-28">
-        <Container className="grid gap-12 lg:grid-cols-2 lg:gap-20">
-          <SectionHeading eyebrow="BEST FOR" title="이런 작업에 적합합니다" tone="light" />
-          <ul className="flex flex-col">
+      <section className="bg-secondary py-20 md:py-28">
+        <Container className="grid gap-14 lg:grid-cols-[1fr_1.4fr] lg:gap-24">
+          <SectionHeading en="What DTG is best for." title="이런 작업에 적합합니다" />
+          <ul className="flex flex-col border-t border-primary/10">
             {DTG.suitableFor.map((item) => (
-              <li key={item} className="flex items-center gap-4 border-b border-secondary/15 py-5 text-base text-secondary md:text-lg">
-                <span className="h-1.5 w-1.5 shrink-0 bg-accent" aria-hidden />
+              <li key={item} className="flex items-center gap-4 border-b border-primary/10 py-5 text-base text-primary md:text-lg">
+                <span className="h-2 w-2 shrink-0 rounded-full bg-accent" aria-hidden />
                 {item}
               </li>
             ))}
@@ -86,9 +73,9 @@ export function DtgSection() {
 
       <section className="py-14 md:py-20">
         <Container>
-          <div className="border border-line bg-secondary p-6 md:p-10">
+          <div className="rounded-[1.5rem] border border-primary/10 bg-secondary p-6 md:p-10">
             <p className="mb-2 text-sm font-semibold text-primary">안내</p>
-            <p className="text-sm leading-relaxed text-sub md:text-base">{DTG.notice}</p>
+            <p className="text-[15px] leading-[1.8] text-sub">{DTG.notice}</p>
           </div>
         </Container>
       </section>
