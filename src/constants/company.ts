@@ -36,8 +36,7 @@ export const STRENGTHS: readonly Strength[] = [
   },
   {
     title: "온라인 디자인 미리보기",
-    description: "티셔츠에 직접 이미지를 배치해 보고 견적을 요청할 수 있습니다.",
-    comingSoon: true,
+    description: "DESIGN STUDIO에서 티셔츠 앞·뒷면에 직접 이미지를 배치하고 미리볼 수 있습니다.",
   },
 ];
 
