@@ -2,21 +2,23 @@ import type { Metadata } from "next";
 import { Container } from "@/components/common/Container";
 import { LinkButton } from "@/components/common/LinkButton";
 import { PageHero } from "@/components/common/PageHero";
-import { CONTACT, telHref } from "@/constants/contact";
+import { telHref } from "@/constants/contact";
+import { getSiteSettings } from "@/services/cached";
 
 export const metadata: Metadata = { title: "CONTACT" };
 
 type Row = { label: string; value: string; href?: string; external?: boolean };
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const contact = await getSiteSettings();
   // 확인된 정보만 표시 (spec §5.7) — null 항목은 숨김
   const rows: Row[] = [];
-  if (CONTACT.phone) rows.push({ label: "PHONE", value: CONTACT.phone, href: telHref(CONTACT.phone) });
-  if (CONTACT.email) rows.push({ label: "EMAIL", value: CONTACT.email, href: `mailto:${CONTACT.email}` });
-  if (CONTACT.kakaoChannelUrl)
-    rows.push({ label: "KAKAO", value: "카카오톡 채널", href: CONTACT.kakaoChannelUrl, external: true });
-  if (CONTACT.address) rows.push({ label: "ADDRESS", value: CONTACT.address });
-  if (CONTACT.businessHours) rows.push({ label: "HOURS", value: CONTACT.businessHours });
+  if (contact.phone) rows.push({ label: "PHONE", value: contact.phone, href: telHref(contact.phone) });
+  if (contact.email) rows.push({ label: "EMAIL", value: contact.email, href: `mailto:${contact.email}` });
+  if (contact.kakaoChannelUrl)
+    rows.push({ label: "KAKAO", value: "카카오톡 채널", href: contact.kakaoChannelUrl, external: true });
+  if (contact.address) rows.push({ label: "ADDRESS", value: contact.address });
+  if (contact.businessHours) rows.push({ label: "HOURS", value: contact.businessHours });
 
   return (
     <>

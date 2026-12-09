@@ -1,6 +1,6 @@
-// 포트폴리오 데이터 — 현재는 테스트용 샘플 이미지만 있음 (isSample: true).
+// 포트폴리오 카테고리 + 테스트용 샘플 데이터.
+// 실제 데이터는 DB(portfolio 테이블). 아래 샘플은 ① seed 초기 데이터 ② DB 미설정 환경의 대체 표시에만 쓰인다.
 // 실제 고객 작업물처럼 보이지 않도록 화면에 SAMPLE 표시를 한다 (spec §5.5).
-// PHASE 4/6 에서 DB + 관리자 등록 기능으로 대체한다.
 
 export const PORTFOLIO_CATEGORIES = ["단체복", "기업 의류", "브랜드 의류", "개인 커스텀"] as const;
 export type PortfolioCategory = (typeof PORTFOLIO_CATEGORIES)[number];
@@ -25,4 +25,3 @@ export const PORTFOLIO_ITEMS: readonly PortfolioItem[] = [
   { id: "s8", title: "기념 배지 티셔츠", description: "기념일 개인 커스텀 인쇄 (테스트 이미지)", category: "개인 커스텀", image: "/images/sample/portfolio-08.svg", isSample: true },
 ];
 
-export const HAS_SAMPLE_PORTFOLIO = PORTFOLIO_ITEMS.some((item) => item.isSample);

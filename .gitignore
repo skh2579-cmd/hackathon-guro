@@ -46,3 +46,6 @@ next-env.d.ts
 # prisma (sqlite)
 *.db
 *.db-journal
+
+# 로컬 파일 저장소 (고객 업로드 파일 — 커밋 금지)
+/.storage/

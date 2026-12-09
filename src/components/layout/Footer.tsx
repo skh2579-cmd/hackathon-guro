@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { MAIN_NAV, SITE } from "@/constants/site";
 import { Container } from "@/components/common/Container";
-import { CONTACT, telHref } from "@/constants/contact";
+import { telHref } from "@/constants/contact";
+import { getSiteSettings } from "@/services/cached";
 
-// 연락처는 확인된 정보만 표시 (spec §5.7). 추후 관리자 설정(DB)으로 이전 (spec §10.11)
-export function Footer() {
+// 연락처는 관리자 설정(DB site_settings)에서 읽고, 값이 있는 항목만 표시 (spec §5.7, §10.11)
+export async function Footer() {
+  const contact = await getSiteSettings();
   return (
     <footer className="bg-primary text-secondary">
       <Container className="flex flex-col gap-12 py-14 md:py-20">
@@ -14,23 +16,23 @@ export function Footer() {
             <p className="text-sm tracking-[0.15em] text-accent">{SITE.slogan}</p>
             <p className="text-sm text-secondary/60">{SITE.sloganKo}</p>
             <ul className="mt-4 flex flex-col gap-1.5 text-sm text-secondary/60">
-              {CONTACT.phone && (
+              {contact.phone && (
                 <li>
                   T.{" "}
-                  <a href={telHref(CONTACT.phone)} className="hover:text-secondary">
-                    {CONTACT.phone}
+                  <a href={telHref(contact.phone)} className="hover:text-secondary">
+                    {contact.phone}
                   </a>
                 </li>
               )}
-              {CONTACT.email && (
+              {contact.email && (
                 <li>
                   E.{" "}
-                  <a href={`mailto:${CONTACT.email}`} className="hover:text-secondary">
-                    {CONTACT.email}
+                  <a href={`mailto:${contact.email}`} className="hover:text-secondary">
+                    {contact.email}
                   </a>
                 </li>
               )}
-              {CONTACT.address && <li>A. {CONTACT.address}</li>}
+              {contact.address && <li>A. {contact.address}</li>}
             </ul>
           </div>
 

@@ -1,5 +1,6 @@
-// Prisma schema — https://pris.ly/d/prisma-schema
-// 모델을 수정한 뒤 `npm run db:migrate` (또는 빠르게 `npm run db:push`) 를 실행하세요.
+// TOWNART 데이터베이스 스키마 (spec §10) — Supabase PostgreSQL + Prisma
+// 테이블·컬럼 이름은 spec 과 같은 snake_case 로 매핑한다.
+// 변경 후: 마이그레이션 SQL 생성 → `npm run db:deploy` (README 참고)
 
 generator client {
   provider = "prisma-client"
@@ -7,14 +8,369 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
 }
 
-// 예시 모델: 자유롭게 수정/삭제하세요.
-model Post {
-  id        Int      @id @default(autoincrement())
-  title     String
-  content   String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+// ───────────────────────── enums ─────────────────────────
+
+enum UserRole {
+  customer
+  admin
+}
+
+/// spec §9.7 문의 상태: 신규 / 확인 중 / 답변 완료 / 처리 완료
+enum InquiryStatus {
+  new
+  checking
+  answered
+  closed
+}
+
+/// spec §7.4 견적 상태: 접수 / 검토 중 / 상담 중 / 견적 발송 / 승인 / 거절 / 주문 전환
+enum QuoteStatus {
+  received
+  reviewing
+  consulting
+  sent
+  approved
+  rejected
+  converted
+}
+
+/// spec §9.6 주문 진행 단계
+enum OrderStatus {
+  quote_received
+  consulting
+  quote_sent
+  confirmed
+  waiting
+  printing
+  inspected
+  shipped
+  cancelled
+}
+
+enum PrintSideOption {
+  front
+  back
+  both
+}
+
+enum DesignStatus {
+  draft
+  submitted
+  approved
+}
+
+/// spec §6.9 파일 구분
+enum AssetType {
+  original
+  front_preview
+  back_preview
+  final
+}
+
+// ─────────────── 인증 (Better Auth 표준 테이블) ───────────────
+
+/// spec §10.1 profiles — Better Auth user 모델을 profiles 테이블로 사용
+model User {
+  id            String   @id
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false) @map("email_verified")
+  image         String?
+  phone         String?
+  /// 관리자 권한은 서버에서만 변경 (Better Auth input: false)
+  role          UserRole @default(customer)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  sessions        Session[]
+  accounts        Account[]
+  customer        Customer?
+  inquiries       Inquiry[]
+  quoteRequests   QuoteRequest[]
+  designs         Design[]
+  designAssets    DesignAsset[]
+  orderStatusLogs OrderStatusLog[]
+
+  @@map("profiles")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime @map("expires_at")
+  token     String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String    @map("account_id")
+  providerId            String    @map("provider_id")
+  userId                String    @map("user_id")
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?   @map("access_token")
+  refreshToken          String?   @map("refresh_token")
+  idToken               String?   @map("id_token")
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at")
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at")
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime @map("expires_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@index([identifier])
+  @@map("verifications")
+}
+
+// ───────────────────────── 업무 테이블 ─────────────────────────
+
+/// spec §10.2 고객 — 비회원 견적 고객도 저장 (user_id 없음)
+model Customer {
+  id          String   @id @default(uuid())
+  userId      String?  @unique @map("user_id")
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  companyName String?  @map("company_name")
+  contactName String   @map("contact_name")
+  phone       String
+  email       String
+  memo        String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  inquiries     Inquiry[]
+  quoteRequests QuoteRequest[]
+  orders        Order[]
+  designs       Design[]
+
+  @@index([email])
+  @@index([phone])
+  @@map("customers")
+}
+
+/// spec §10.3 고객 문의
+model Inquiry {
+  id          String        @id @default(uuid())
+  customerId  String?       @map("customer_id")
+  customer    Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  userId      String?       @map("user_id")
+  user        User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  inquiryType String        @map("inquiry_type")
+  subject     String
+  content     String
+  status      InquiryStatus @default(new)
+  adminMemo   String?       @map("admin_memo")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@index([customerId])
+  @@index([status, createdAt])
+  @@map("inquiries")
+}
+
+/// spec §10.4 견적 요청
+model QuoteRequest {
+  id               String          @id @default(uuid())
+  quoteNumber      String          @unique @map("quote_number")
+  customerId       String          @map("customer_id")
+  customer         Customer        @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  userId           String?         @map("user_id")
+  user             User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  clothingType     String          @map("clothing_type")
+  quantity         Int
+  printingMethod   String          @default("DTG") @map("printing_method")
+  printSide        PrintSideOption @map("print_side")
+  printSize        String?         @map("print_size")
+  desiredDueDate   DateTime?       @map("desired_due_date") @db.Date
+  requestContent   String?         @map("request_content")
+  designId         String?         @map("design_id")
+  design           Design?         @relation(fields: [designId], references: [id], onDelete: SetNull)
+  quotedAmount     Int?            @map("quoted_amount")
+  status           QuoteStatus     @default(received)
+  /// spec §7.5 상담 메모
+  adminMemo        String?         @map("admin_memo")
+  /// spec §7.2 / §11.5 개인정보 수집 동의 시각
+  privacyConsentAt DateTime        @map("privacy_consent_at")
+  createdAt        DateTime        @default(now()) @map("created_at")
+  updatedAt        DateTime        @updatedAt @map("updated_at")
+
+  order Order?
+
+  @@index([userId])
+  @@index([customerId])
+  @@index([status, createdAt])
+  @@map("quote_requests")
+}
+
+/// spec §10.5 확정 주문 — 견적 승인만으로 자동 생성되지 않음 (§7.5)
+model Order {
+  id            String        @id @default(uuid())
+  orderNumber   String        @unique @map("order_number")
+  customerId    String        @map("customer_id")
+  customer      Customer      @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  quoteId       String?       @unique @map("quote_id")
+  quote         QuoteRequest? @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  orderStatus   OrderStatus   @default(confirmed) @map("order_status")
+  totalQuantity Int           @map("total_quantity")
+  totalAmount   Int           @map("total_amount")
+  dueDate       DateTime?     @map("due_date") @db.Date
+  adminMemo     String?       @map("admin_memo")
+  confirmedAt   DateTime?     @map("confirmed_at")
+  completedAt   DateTime?     @map("completed_at")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  items      OrderItem[]
+  statusLogs OrderStatusLog[]
+
+  @@index([customerId])
+  @@index([orderStatus, createdAt])
+  @@map("orders")
+}
+
+/// spec §10.6 주문별 작업 상세
+model OrderItem {
+  id             String          @id @default(uuid())
+  orderId        String          @map("order_id")
+  order          Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  clothingType   String          @map("clothing_type")
+  shirtColor     String?         @map("shirt_color")
+  printingMethod String          @default("DTG") @map("printing_method")
+  quantity       Int
+  printSide      PrintSideOption @map("print_side")
+  designId       String?         @map("design_id")
+  design         Design?         @relation(fields: [designId], references: [id], onDelete: SetNull)
+  unitPrice      Int             @map("unit_price")
+  subtotal       Int
+  createdAt      DateTime        @default(now()) @map("created_at")
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+/// spec §10.7 디자인 편집 정보 (JSON 은 PHASE 3 SideDesign 형식)
+model Design {
+  id               String       @id @default(uuid())
+  /// 고객에게 보이는 디자인 번호 (TA-000001)
+  designNumber     String       @unique @map("design_number")
+  userId           String?      @map("user_id")
+  user             User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  customerId       String?      @map("customer_id")
+  customer         Customer?    @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  shirtType        String       @map("shirt_type")
+  shirtColor       String       @map("shirt_color")
+  canvasVersion    Int          @default(1) @map("canvas_version")
+  frontDesignJson  Json         @map("front_design_json")
+  backDesignJson   Json         @map("back_design_json")
+  frontPreviewPath String?      @map("front_preview_path")
+  backPreviewPath  String?      @map("back_preview_path")
+  status           DesignStatus @default(draft)
+  createdAt        DateTime     @default(now()) @map("created_at")
+  updatedAt        DateTime     @updatedAt @map("updated_at")
+
+  assets        DesignAsset[]
+  quoteRequests QuoteRequest[]
+  orderItems    OrderItem[]
+
+  @@index([userId, updatedAt])
+  @@index([customerId])
+  @@map("designs")
+}
+
+/// spec §10.8 업로드 파일
+model DesignAsset {
+  id               String    @id @default(uuid())
+  designId         String?   @map("design_id")
+  design           Design?   @relation(fields: [designId], references: [id], onDelete: Cascade)
+  userId           String?   @map("user_id")
+  user             User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  /// 저장소 키 (비공개 저장소, 서명된 URL 로만 접근)
+  filePath         String    @unique @map("file_path")
+  originalFilename String    @map("original_filename")
+  mimeType         String    @map("mime_type")
+  fileSize         Int       @map("file_size")
+  assetType        AssetType @map("asset_type")
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  @@index([designId])
+  @@index([userId])
+  @@map("design_assets")
+}
+
+/// spec §10.9 주문 상태 변경 이력 (§9.6)
+model OrderStatusLog {
+  id             String       @id @default(uuid())
+  orderId        String       @map("order_id")
+  order          Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  previousStatus OrderStatus? @map("previous_status")
+  newStatus      OrderStatus  @map("new_status")
+  changedById    String?      @map("changed_by")
+  changedBy      User?        @relation(fields: [changedById], references: [id], onDelete: SetNull)
+  memo           String?
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  @@index([orderId, createdAt])
+  @@map("order_status_logs")
+}
+
+/// spec §10.10 작업 사례
+model Portfolio {
+  id           String   @id @default(uuid())
+  title        String
+  description  String?
+  category     String
+  imagePath    String   @map("image_path")
+  isVisible    Boolean  @default(true) @map("is_visible")
+  /// 테스트용 샘플 표시 (spec §5.5 — 실제 작업물로 오인 방지)
+  isSample     Boolean  @default(false) @map("is_sample")
+  displayOrder Int      @default(0) @map("display_order")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@index([isVisible, displayOrder])
+  @@map("portfolio")
+}
+
+/// spec §10.11 시스템 설정 (단일 행, id = 1)
+model SiteSetting {
+  id              Int      @id @default(1)
+  phone           String?
+  email           String?
+  address         String?
+  kakaoChannelUrl String?  @map("kakao_channel_url")
+  businessHours   String?  @map("business_hours")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("site_settings")
+}
+
+/// 디자인·견적·주문 번호 순차 발급
+model NumberSequence {
+  key       String   @id
+  lastValue Int      @default(0) @map("last_value")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("number_sequences")
 }

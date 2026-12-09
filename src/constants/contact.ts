@@ -1,5 +1,6 @@
 // 회사 연락처 — 사용자에게 확인받은 정보만 기록한다. (spec §5.7)
-// null 인 항목은 화면에 표시하지 않는다. 추후 관리자 설정(DB)으로 이전 예정 (spec §10.11)
+// 실제 값은 DB(site_settings). 이 상수는 ① seed 초기 데이터 ② DB 미설정 환경의 대체 표시에만 쓰인다.
+// null 인 항목은 화면에 표시하지 않는다.
 
 export type ContactInfo = {
   phone: string | null;

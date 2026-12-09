@@ -1,0 +1,105 @@
+import "server-only";
+import type { PrintSideOption, QuoteStatus } from "@/generated/prisma/enums";
+import { NotFoundError, ownerFilter, requireAdmin, requireUser, type Actor } from "@/lib/auth/actor";
+import { getDb } from "@/lib/prisma";
+import { optionalAmount, optionalText, requireOneOf, requirePositiveInt, requireText, ValidationError } from "@/lib/validations/common";
+import { resolveCustomer, type ContactInput } from "./customers";
+import { nextNumber } from "./sequences";
+
+const PRINT_SIDES: PrintSideOption[] = ["front", "back", "both"];
+/** 관리자가 직접 지정할 수 있는 견적 상태 — '주문 전환'은 convertQuoteToOrder 로만 */
+const EDITABLE_QUOTE_STATUSES: QuoteStatus[] = ["received", "reviewing", "consulting", "sent", "approved", "rejected"];
+
+export type QuoteInput = ContactInput & {
+  clothingType: string;
+  quantity: number;
+  printSide: PrintSideOption;
+  printSize?: string | null;
+  desiredDueDate?: Date | null;
+  requestContent?: string | null;
+  designId?: string | null;
+  /** spec §7.2 개인정보 수집 동의 (필수) */
+  privacyConsent: boolean;
+};
+
+/** 견적 접수 — 회원·비회원 모두 가능 (spec §8.4, §11.2) */
+export async function createQuote(actor: Actor, input: QuoteInput) {
+  if (input.privacyConsent !== true) throw new ValidationError("개인정보 수집에 동의해 주세요.");
+  const data = {
+    clothingType: requireText(input.clothingType, "의류 종류", 50),
+    quantity: requirePositiveInt(input.quantity, "수량", 100_000),
+    printSide: requireOneOf(input.printSide, PRINT_SIDES, "인쇄 면"),
+    printSize: optionalText(input.printSize, 100),
+    desiredDueDate: input.desiredDueDate ?? null,
+    requestContent: optionalText(input.requestContent, 5000),
+  };
+
+  return getDb().$transaction(async (tx) => {
+    // 디자인 연결은 본인 디자인만 (spec §7.3)
+    let designId: string | null = null;
+    if (input.designId) {
+      const user = requireUser(actor);
+      const design = await tx.design.findFirst({ where: { id: input.designId, userId: user.userId } });
+      if (!design) throw new ValidationError("연결할 디자인을 찾을 수 없습니다.");
+      designId = design.id;
+      await tx.design.update({ where: { id: design.id }, data: { status: design.status === "approved" ? "approved" : "submitted" } });
+    }
+    const customer = await resolveCustomer(tx, actor, input);
+    return tx.quoteRequest.create({
+      data: {
+        ...data,
+        quoteNumber: await nextNumber(tx, "quote"),
+        customerId: customer.id,
+        userId: actor?.userId ?? null,
+        designId,
+        privacyConsentAt: new Date(),
+      },
+    });
+  });
+}
+
+/** 본인 견적 목록 (spec §8.2) */
+export async function listMyQuotes(actor: Actor) {
+  const user = requireUser(actor);
+  return getDb().quoteRequest.findMany({ where: { userId: user.userId }, orderBy: { createdAt: "desc" } });
+}
+
+/** 견적 상세 — 본인 또는 관리자. 다른 고객 견적은 존재 여부도 알리지 않음 */
+export async function getQuote(actor: Actor, id: string) {
+  const quote = await getDb().quoteRequest.findFirst({
+    where: { id, ...ownerFilter(actor) },
+    include: { customer: true, design: true, order: { select: { id: true, orderNumber: true } } },
+  });
+  if (!quote) throw new NotFoundError();
+  return quote;
+}
+
+// ---- 관리자 (spec §7.5, §9.4) ----
+
+export async function listAllQuotes(actor: Actor, filter: { status?: QuoteStatus } = {}) {
+  requireAdmin(actor);
+  return getDb().quoteRequest.findMany({
+    where: filter.status ? { status: filter.status } : undefined,
+    orderBy: { createdAt: "desc" },
+    include: { customer: { select: { companyName: true, contactName: true } } },
+  });
+}
+
+export async function updateQuote(
+  actor: Actor,
+  id: string,
+  input: { status?: QuoteStatus; quotedAmount?: number | null; adminMemo?: string | null },
+) {
+  requireAdmin(actor);
+  const current = await getDb().quoteRequest.findUnique({ where: { id } });
+  if (!current) throw new NotFoundError();
+  if (current.status === "converted") throw new ValidationError("주문으로 전환된 견적은 수정할 수 없습니다.");
+  return getDb().quoteRequest.update({
+    where: { id },
+    data: {
+      status: input.status === undefined ? undefined : requireOneOf(input.status, EDITABLE_QUOTE_STATUSES, "견적 상태"),
+      quotedAmount: input.quotedAmount === undefined ? undefined : optionalAmount(input.quotedAmount, "견적 금액"),
+      adminMemo: input.adminMemo === undefined ? undefined : optionalText(input.adminMemo, 5000),
+    },
+  });
+}

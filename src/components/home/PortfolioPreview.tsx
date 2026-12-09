@@ -3,10 +3,12 @@ import { Container } from "@/components/common/Container";
 import { LinkButton } from "@/components/common/LinkButton";
 import { SampleBadge } from "@/components/common/SampleBadge";
 import { SectionHeading } from "@/components/common/SectionHeading";
-import { HAS_SAMPLE_PORTFOLIO, PORTFOLIO_ITEMS } from "@/constants/portfolio";
+import { getPublicPortfolio } from "@/services/cached";
 
-export function PortfolioPreview() {
-  const items = PORTFOLIO_ITEMS.slice(0, 4);
+export async function PortfolioPreview() {
+  const all = await getPublicPortfolio();
+  const items = all.slice(0, 4);
+  const hasSample = items.some((item) => item.isSample);
   return (
     <section className="py-20 md:py-32">
       <Container className="flex flex-col gap-12">
@@ -14,7 +16,7 @@ export function PortfolioPreview() {
           <SectionHeading
             eyebrow="PORTFOLIO"
             title="작업 포트폴리오"
-            description={HAS_SAMPLE_PORTFOLIO ? "현재 표시된 이미지는 테스트용 샘플이며 실제 고객 작업물이 아닙니다." : undefined}
+            description={hasSample ? "현재 표시된 이미지는 테스트용 샘플이며 실제 고객 작업물이 아닙니다." : undefined}
           />
           <LinkButton href="/portfolio" variant="outline" className="self-start md:self-auto">
             포트폴리오 보기

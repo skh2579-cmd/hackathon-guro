@@ -1,8 +1,10 @@
 import { Container } from "@/components/common/Container";
 import { LinkButton } from "@/components/common/LinkButton";
-import { CONTACT, telHref } from "@/constants/contact";
+import { telHref } from "@/constants/contact";
+import { getSiteSettings } from "@/services/cached";
 
-export function QuoteCta() {
+export async function QuoteCta() {
+  const contact = await getSiteSettings();
   return (
     <section className="bg-primary">
       <Container className="flex flex-col gap-10 py-20 md:py-28 lg:flex-row lg:items-end lg:justify-between">
@@ -13,11 +15,11 @@ export function QuoteCta() {
             <br />
             지금 견적을 받아보세요.
           </h2>
-          {CONTACT.phone && (
+          {contact.phone && (
             <p className="text-sm text-secondary/60 md:text-base">
               전화 상담{" "}
-              <a href={telHref(CONTACT.phone)} className="font-medium text-secondary underline-offset-4 hover:underline">
-                {CONTACT.phone}
+              <a href={telHref(contact.phone)} className="font-medium text-secondary underline-offset-4 hover:underline">
+                {contact.phone}
               </a>
             </p>
           )}
