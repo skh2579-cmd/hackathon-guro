@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { MAIN_NAV, SITE } from "@/constants/site";
 import { Container } from "@/components/common/Container";
+import { CONTACT, telHref } from "@/constants/contact";
 
-// 연락처·주소·운영시간은 확인된 정보만 관리자 설정에서 불러와 표시할 예정 (spec §5.7, §10.11)
+// 연락처는 확인된 정보만 표시 (spec §5.7). 추후 관리자 설정(DB)으로 이전 (spec §10.11)
 export function Footer() {
   return (
     <footer className="bg-primary text-secondary">
@@ -12,6 +13,25 @@ export function Footer() {
             <p className="text-xl font-bold tracking-[0.25em]">{SITE.name}</p>
             <p className="text-sm tracking-[0.15em] text-accent">{SITE.slogan}</p>
             <p className="text-sm text-secondary/60">{SITE.sloganKo}</p>
+            <ul className="mt-4 flex flex-col gap-1.5 text-sm text-secondary/60">
+              {CONTACT.phone && (
+                <li>
+                  T.{" "}
+                  <a href={telHref(CONTACT.phone)} className="hover:text-secondary">
+                    {CONTACT.phone}
+                  </a>
+                </li>
+              )}
+              {CONTACT.email && (
+                <li>
+                  E.{" "}
+                  <a href={`mailto:${CONTACT.email}`} className="hover:text-secondary">
+                    {CONTACT.email}
+                  </a>
+                </li>
+              )}
+              {CONTACT.address && <li>A. {CONTACT.address}</li>}
+            </ul>
           </div>
 
           <nav aria-label="푸터 메뉴">

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900"><rect width="1200" height="900" fill="#efede9"/><g transform="translate(380 480) scale(0.95)">
+    <path d="M-150 -290 L-70 -320 Q0 -280 70 -320 L150 -290 L260 -200 L200 -120 L150 -155 L150 270 L-150 270 L-150 -155 L-200 -120 L-260 -200 Z" fill="#ffffff" stroke="#00000014" stroke-width="3"/>
+    <path d="M-70 -320 Q0 -280 70 -320" fill="none" stroke="#0000001f" stroke-width="4"/>
+    <g transform="translate(0 -110)"><rect x="-85" y="-70" width="170" height="150" rx="6" fill="#d9643a"/><circle cx="0" cy="25" r="48" fill="#f4c542"/><rect x="-85" y="40" width="170" height="40" fill="#d9643a" opacity=".7"/></g>
+  </g><g transform="translate(820 480) scale(0.95)">
+    <path d="M-150 -290 L-70 -320 Q0 -280 70 -320 L150 -290 L260 -200 L200 -120 L150 -155 L150 270 L-150 270 L-150 -155 L-200 -120 L-260 -200 Z" fill="#ffffff" stroke="#00000014" stroke-width="3"/>
+    <path d="M-70 -320 Q0 -280 70 -320" fill="none" stroke="#0000001f" stroke-width="4"/>
+    <g transform="translate(0 -110)"><rect x="-90" y="-50" width="180" height="12" fill="#111111" opacity="1"/><rect x="-90" y="-26" width="180" height="12" fill="#111111" opacity="0.85"/><rect x="-90" y="-2" width="180" height="12" fill="#111111" opacity="0.7"/><rect x="-90" y="22" width="180" height="12" fill="#111111" opacity="0.55"/><rect x="-90" y="46" width="180" height="12" fill="#111111" opacity="0.4"/></g>
+  </g><text x="1172" y="872" text-anchor="end" font-family="Arial, sans-serif" font-size="18" letter-spacing="4" fill="#00000055">SAMPLE IMAGE</text></svg>

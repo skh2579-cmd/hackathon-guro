@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" width="800" height="1000"><rect width="800" height="1000" fill="#f1ede6"/><g transform="translate(400 520) scale(1.25)">
+    <path d="M-150 -290 L-70 -320 Q0 -280 70 -320 L150 -290 L260 -200 L200 -120 L150 -155 L150 270 L-150 270 L-150 -155 L-200 -120 L-260 -200 Z" fill="#ffffff" stroke="#00000014" stroke-width="3"/>
+    <path d="M-70 -320 Q0 -280 70 -320" fill="none" stroke="#0000001f" stroke-width="4"/>
+    <g transform="translate(0 -110)"><rect x="-85" y="-70" width="170" height="150" rx="6" fill="#d9643a"/><circle cx="0" cy="25" r="48" fill="#f4c542"/><rect x="-85" y="40" width="170" height="40" fill="#d9643a" opacity=".7"/></g>
+  </g><text x="772" y="972" text-anchor="end" font-family="Arial, sans-serif" font-size="18" letter-spacing="4" fill="#00000055">SAMPLE IMAGE</text></svg>

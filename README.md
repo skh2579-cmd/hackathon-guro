@@ -5,7 +5,8 @@
 Next.js 16 (App Router) · TypeScript · Tailwind CSS v4 · Prisma 7 (SQLite)
 
 - 개발 명세서: [spec.md](spec.md)
-- 진행 현황: PHASE 1 (프로젝트 초기 설정) 완료
+- 진행 현황: PHASE 1 (초기 설정), PHASE 2 (홈페이지 디자인) 완료
+- 테스트용 샘플 이미지: `public/images/sample/` (실제 작업물 아님, 화면에 SAMPLE 표시). 실제 사진이 준비되면 교체
 
 ## 시작하기
 
@@ -53,9 +54,9 @@ src/
     actions.ts          # Prisma 예시 Server Actions (현재 미사용)
   components/
     layout/             # Header, DesktopNav, MobileNav, Footer
-    common/             # Container, ComingSoon
+    common/             # Container, ComingSoon, PageHero, SectionHeading, LinkButton, SampleBadge
     home/ printing/ portfolio/ design-studio/ quote/ admin/
-  constants/site.ts     # 브랜드 문구, 메뉴 목록
+  constants/            # site(메뉴), company(서비스·공정·DTG), contact(연락처), portfolio(샘플 데이터)
   lib/
     prisma.ts           # PrismaClient 싱글턴 (import { prisma } from "@/lib/prisma")
     auth/ validations/ utils/
@@ -72,6 +73,8 @@ public/ images/ logos/ mockups/ icons/
 | `supabase/`, `src/lib/supabase/` | 있음 | 없음 | 위와 같은 이유. DB 접근은 `src/lib/prisma.ts` |
 | 인증 / 파일 저장 / RLS | Supabase Auth·Storage·RLS | 미정 | PHASE 4~5 시작 전에 대체 방식 결정 |
 | 빈 폴더 | — | `.gitkeep` 포함 | git 은 빈 폴더를 추적하지 않음 |
+| DTF 인쇄 | 소개 섹션 있음 | 제외 | DTG 단일 운영 (사용자 확인) |
+| 일일 생산량 | §1.4 300~500장 | 흰색 약 1,000장 · 유색 약 500장 | §1.2 기준으로 통일 (사용자 확인) |
 | 모바일 메뉴 기준 | — | 1024px(`lg`) 미만 | 메뉴 8개 + CTA 가 768px 폭에서는 한 줄에 다 들어가지 않음 |
 
 > ⚠️ Vercel 배포 환경에서는 SQLite 파일을 계속 유지하거나 쓸 수 없습니다. 운영 배포(PHASE 8) 전에 호스팅 DB(예: Turso/libSQL)로 옮겨야 합니다.

@@ -1,13 +1,25 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "@/components/common/ComingSoon";
+import { Container } from "@/components/common/Container";
+import { PageHero } from "@/components/common/PageHero";
+import { PortfolioGallery } from "@/components/portfolio/PortfolioGallery";
+import { HAS_SAMPLE_PORTFOLIO, PORTFOLIO_CATEGORIES, PORTFOLIO_ITEMS } from "@/constants/portfolio";
 
 export const metadata: Metadata = { title: "PORTFOLIO" };
 
-export default function Page() {
+export default function PortfolioPage() {
   return (
-    <ComingSoon
-      title="PORTFOLIO"
-      description="투앤아트의 실제 제작 사례를 작업 유형별로 소개합니다."
-    />
+    <>
+      <PageHero eyebrow="PORTFOLIO" title="PORTFOLIO" description="투앤아트의 제작 사례를 작업 유형별로 확인해 보세요." />
+      <section className="py-16 md:py-24">
+        <Container className="flex flex-col gap-8">
+          {HAS_SAMPLE_PORTFOLIO && (
+            <p className="border border-line bg-secondary px-5 py-4 text-sm text-sub">
+              현재 표시된 이미지는 화면 테스트용 샘플이며 실제 고객 작업물이 아닙니다.
+            </p>
+          )}
+          <PortfolioGallery items={PORTFOLIO_ITEMS} categories={PORTFOLIO_CATEGORIES} />
+        </Container>
+      </section>
+    </>
   );
 }

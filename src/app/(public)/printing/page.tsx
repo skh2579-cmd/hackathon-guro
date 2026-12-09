@@ -1,13 +1,20 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "@/components/common/ComingSoon";
+import { PageHero } from "@/components/common/PageHero";
+import { DtgSection } from "@/components/printing/DtgSection";
+import { QuoteCta } from "@/components/home/QuoteCta";
 
 export const metadata: Metadata = { title: "PRINTING" };
 
-export default function Page() {
+export default function PrintingPage() {
   return (
-    <ComingSoon
-      title="PRINTING"
-      description="DTG 인쇄 방식과 장비, 적합한 작업 유형을 소개합니다."
-    />
+    <>
+      <PageHero
+        eyebrow="PRINTING"
+        title="DTG PRINTING"
+        description="판 없이 의류에 직접 인쇄하는 DTG 방식으로 세밀한 그래픽과 풍부한 컬러를 표현합니다."
+      />
+      <DtgSection />
+      <QuoteCta />
+    </>
   );
 }
