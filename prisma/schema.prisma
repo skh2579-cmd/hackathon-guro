@@ -1,0 +1,20 @@
+// Prisma schema — https://pris.ly/d/prisma-schema
+// 모델을 수정한 뒤 `npm run db:migrate` (또는 빠르게 `npm run db:push`) 를 실행하세요.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// 예시 모델: 자유롭게 수정/삭제하세요.
+model Post {
+  id        Int      @id @default(autoincrement())
+  title     String
+  content   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
