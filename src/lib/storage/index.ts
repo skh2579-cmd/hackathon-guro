@@ -41,6 +41,8 @@ function createSupabaseStorage(baseUrl: string, serviceKey: string, bucket: stri
     assertValidStorageKey(key);
     return `${encodeURIComponent(bucket)}/${key.split("/").map(encodeURIComponent).join("/")}`;
   };
+  // 저장소 API 호출: 캐시 사용 안 함 + 15초 제한 (응답 없을 때 요청이 멈추지 않도록)
+  const call = (url: string, init: RequestInit = {}) => fetch(url, { ...init, cache: "no-store", signal: AbortSignal.timeout(15_000) });
   const fail = async (res: Response, action: string) => {
     throw new Error(`Storage ${action} 실패 (${res.status}): ${(await res.text()).slice(0, 200)}`);
   };
@@ -48,46 +50,29 @@ function createSupabaseStorage(baseUrl: string, serviceKey: string, bucket: stri
   return {
     kind: "supabase",
     async createUploadTarget(key, contentType) {
-      const res = await fetch(`${api}/object/upload/sign/${path(key)}`, { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: "{}" });
+      const res = await call(`${api}/object/upload/sign/${path(key)}`, { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: "{}" });
       if (!res.ok) await fail(res, "업로드 주소 생성");
       const { url } = (await res.json()) as { url: string };
       return { url: `${api}${url}`, method: "PUT", headers: { "Content-Type": contentType, "x-upsert": "false" } };
     },
     async size(key) {
-      const res = await fetch(`${api}/object/${path(key)}`, { method: "HEAD", headers: auth });
+      const res = await call(`${api}/object/${path(key)}`, { method: "HEAD", headers: auth });
       if (res.status === 404 || res.status === 400) return null;
       if (!res.ok) await fail(res, "조회");
       const len = Number(res.headers.get("content-length"));
       return Number.isFinite(len) ? len : null;
     },
     async readHeader(key, length = 16) {
-      const res = await fetch(`${api}/object/${path(key)}`, { headers: { ...auth, Range: `bytes=0-${length - 1}` } });
+      const res = await call(`${api}/object/${path(key)}`, { headers: { ...auth, Range: `bytes=0-${length - 1}` } });
       if (res.status === 404 || res.status === 400) return null;
       if (!res.ok) await fail(res, "읽기");
-      // Range 를 무시하는 경우에도 앞부분만 읽고 연결 종료
-      const reader = res.body!.getReader();
-      const chunks: Uint8Array[] = [];
-      let total = 0;
-      while (total < length) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        chunks.push(value);
-        total += value.length;
-      }
-      await reader.cancel().catch(() => {});
-      const out = new Uint8Array(Math.min(total, length));
-      let offset = 0;
-      for (const c of chunks) {
-        out.set(c.subarray(0, out.length - offset), offset);
-        offset += c.length;
-        if (offset >= out.length) break;
-      }
-      return out;
+      // Range(206) 응답이면 앞부분만 전송된다. 무시되더라도 파일은 최대 15MB
+      return new Uint8Array(await res.arrayBuffer()).slice(0, length);
     },
     async delete(keys) {
       if (keys.length === 0) return;
       keys.forEach(assertValidStorageKey);
-      const res = await fetch(`${api}/object/${encodeURIComponent(bucket)}`, {
+      const res = await call(`${api}/object/${encodeURIComponent(bucket)}`, {
         method: "DELETE",
         headers: { ...auth, "Content-Type": "application/json" },
         body: JSON.stringify({ prefixes: keys }),
@@ -95,7 +80,7 @@ function createSupabaseStorage(baseUrl: string, serviceKey: string, bucket: stri
       if (!res.ok) await fail(res, "삭제");
     },
     async createSignedUrl(key, expiresInSeconds = DEFAULT_EXPIRES) {
-      const res = await fetch(`${api}/object/sign/${path(key)}`, {
+      const res = await call(`${api}/object/sign/${path(key)}`, {
         method: "POST",
         headers: { ...auth, "Content-Type": "application/json" },
         body: JSON.stringify({ expiresIn: expiresInSeconds }),
