@@ -1,6 +1,11 @@
-# Hackathon Starter
+# TOWNART (투앤아트)
+
+**YOUR DESIGN, OUR PRINT.** — DTG 의류 프린팅 홈페이지 + 온라인 견적/주문 관리 시스템
 
 Next.js 16 (App Router) · TypeScript · Tailwind CSS v4 · Prisma 7 (SQLite)
+
+- 개발 명세서: [spec.md](spec.md)
+- 진행 현황: PHASE 1 (프로젝트 초기 설정) 완료
 
 ## 시작하기
 
@@ -31,17 +36,45 @@ npm run dev                 # http://localhost:3000
 
 ```
 prisma/
-  schema.prisma       # 데이터 모델
-  seed.ts             # 시드 데이터
-  migrations/
-prisma.config.ts      # Prisma CLI 설정 (DATABASE_URL, seed 명령)
+  schema.prisma         # 데이터 모델
+  seed.ts               # 시드 데이터
+prisma.config.ts        # Prisma CLI 설정 (DATABASE_URL, seed 명령)
 src/
   app/
-    page.tsx          # 예시: Post 목록 + 작성 폼
-    actions.ts        # 예시: Server Actions (create/delete)
-  lib/prisma.ts       # PrismaClient 싱글턴 (import { prisma } from "@/lib/prisma")
-  generated/prisma/   # 생성된 Prisma Client (git 제외)
+    layout.tsx          # 루트 레이아웃 (폰트, metadata)
+    globals.css         # TOWNART 디자인 토큰 (spec §4.2)
+    (public)/           # 고객용 페이지 — Header/Footer 공통 레이아웃
+      page.tsx          # HOME
+      printing/ service/ portfolio/ process/ design-studio/ quote/ contact/
+    (auth)/             # login, signup (PHASE 5)
+    mypage/             # 고객 마이페이지 (PHASE 5)
+    admin/              # 관리자 (PHASE 6)
+    api/
+    actions.ts          # Prisma 예시 Server Actions (현재 미사용)
+  components/
+    layout/             # Header, DesktopNav, MobileNav, Footer
+    common/             # Container, ComingSoon
+    home/ printing/ portfolio/ design-studio/ quote/ admin/
+  constants/site.ts     # 브랜드 문구, 메뉴 목록
+  lib/
+    prisma.ts           # PrismaClient 싱글턴 (import { prisma } from "@/lib/prisma")
+    auth/ validations/ utils/
+  hooks/ types/ services/
+  generated/prisma/     # 생성된 Prisma Client (git 제외)
+public/ images/ logos/ mockups/ icons/
 ```
+
+### spec.md 와 다른 점
+
+| 항목 | spec | 실제 | 이유 |
+| --- | --- | --- | --- |
+| 데이터베이스 | Supabase PostgreSQL | Prisma 7 + SQLite | 이미 세팅된 환경을 유지하기로 결정. 마이그레이션은 `prisma/migrations` 로 관리 |
+| `supabase/`, `src/lib/supabase/` | 있음 | 없음 | 위와 같은 이유. DB 접근은 `src/lib/prisma.ts` |
+| 인증 / 파일 저장 / RLS | Supabase Auth·Storage·RLS | 미정 | PHASE 4~5 시작 전에 대체 방식 결정 |
+| 빈 폴더 | — | `.gitkeep` 포함 | git 은 빈 폴더를 추적하지 않음 |
+| 모바일 메뉴 기준 | — | 1024px(`lg`) 미만 | 메뉴 8개 + CTA 가 768px 폭에서는 한 줄에 다 들어가지 않음 |
+
+> ⚠️ Vercel 배포 환경에서는 SQLite 파일을 계속 유지하거나 쓸 수 없습니다. 운영 배포(PHASE 8) 전에 호스팅 DB(예: Turso/libSQL)로 옮겨야 합니다.
 
 ## Postgres 로 전환하려면
 

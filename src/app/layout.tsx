@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Noto_Sans_KR } from "next/font/google";
+import { SITE } from "@/constants/site";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -12,18 +13,28 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+// Geist 에는 한글 글리프가 없으므로 한글은 Noto Sans KR 로 대체
+const notoKr = Noto_Sans_KR({
+  variable: "--font-noto-kr",
+  subsets: ["latin"],
+  preload: false,
+});
+
 export const metadata: Metadata = {
-  title: "Hackathon Starter",
-  description: "Next.js + Prisma hackathon starter",
+  title: {
+    template: `%s | ${SITE.name}`,
+    default: `${SITE.name} ${SITE.nameKo} — ${SITE.slogan}`,
+  },
+  description: `${SITE.sloganKo} ${SITE.mainCopy}`,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="ko"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${notoKr.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );
 }
