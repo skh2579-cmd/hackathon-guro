@@ -4,7 +4,8 @@ import { BANK_ACCOUNT, COURIER, RETURN_ADDRESS } from "./business";
 
 /** 인쇄 안내 (공지 "커스텀 주문 방법") */
 export const PRINT_GUIDE = {
-  maxSize: "400 × 500mm",
+  // 장비상 400 × 500mm 까지 가능하지만 품질 유지를 위해 370 × 470mm 로 안내 (2026-12-11 결정)
+  maxSize: "370 × 470mm",
   sides: ["앞면", "뒷면"],
   // ⚠️ 2021년 공지 기준 금액 — 현재 금액과 다르면 수정
   doubleSidedExtra: "양면 모두 인쇄 시 8,000원이 추가됩니다.",
