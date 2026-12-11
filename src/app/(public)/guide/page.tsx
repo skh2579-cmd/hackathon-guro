@@ -6,7 +6,7 @@ import { QuoteCta } from "@/components/home/QuoteCta";
 import { PRINT_GUIDE, USAGE_GUIDE } from "@/constants/guide";
 import { getSiteSettings } from "@/services/cached";
 
-export const metadata: Metadata = { title: "이용안내" };
+export const metadata: Metadata = { title: "이용안내", description: "DTG 인쇄 주문 방법, 인쇄 가능 크기(최대 370×470mm), 파일 준비, 배송·교환 안내." };
 
 export default async function GuidePage() {
   const contact = await getSiteSettings();

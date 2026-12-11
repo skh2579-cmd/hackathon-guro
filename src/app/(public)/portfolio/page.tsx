@@ -5,7 +5,7 @@ import { PortfolioGallery } from "@/components/portfolio/PortfolioGallery";
 import { PORTFOLIO_CATEGORIES } from "@/constants/portfolio";
 import { getPublicPortfolio } from "@/services/cached";
 
-export const metadata: Metadata = { title: "PORTFOLIO" };
+export const metadata: Metadata = { title: "PORTFOLIO", description: "투앤아트 DTG 의류 프린팅 작업 사례 — 단체티, 브랜드 굿즈, 소량 커스텀 티셔츠." };
 
 export default async function PortfolioPage() {
   const items = await getPublicPortfolio();

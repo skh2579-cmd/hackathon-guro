@@ -4,11 +4,12 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { io } from "next/cache";
 import { headers } from "next/headers";
+import { isMailConfigured, sendMail } from "@/lib/mail";
 import { getDb, isDatabaseConfigured } from "@/lib/prisma";
 import type { Actor, Role } from "./actor";
 
 // Better Auth (spec §8.1 이메일 가입·로그인·로그아웃·비밀번호 재설정·로그인 유지)
-// 비밀번호 재설정 메일은 메일 발송 서비스 결정 후 연결 (현재는 /forgot-password 에서 관리자 문의 안내)
+// 비밀번호 재설정 메일: 메일 설정(RESEND_API_KEY, MAIL_FROM)이 있을 때만 켜짐. 없으면 /forgot-password 에서 연락처 안내
 const vercelUrl = (host?: string) => (host ? `https://${host}` : undefined);
 
 function createAuth() {
@@ -22,6 +23,25 @@ function createAuth() {
       enabled: true,
       minPasswordLength: 8,
       maxPasswordLength: 128,
+      // 재설정 후 다른 기기의 로그인은 모두 해제
+      revokeSessionsOnPasswordReset: true,
+      resetPasswordTokenExpiresIn: 60 * 60,
+      sendResetPassword: isMailConfigured()
+        ? async ({ user, url }) => {
+            await sendMail({
+              to: user.email,
+              subject: "[TWO&ART] 비밀번호 재설정 안내",
+              text: [
+                `${user.name || "고객"}님, 안녕하세요. 투앤아트입니다.`,
+                "",
+                "아래 링크에서 새 비밀번호를 설정해 주세요. 링크는 1시간 동안 유효합니다.",
+                url,
+                "",
+                "본인이 요청하지 않았다면 이 메일을 무시하셔도 됩니다. 비밀번호는 바뀌지 않습니다.",
+              ].join("\n"),
+            });
+          }
+        : undefined,
     },
     // 로그인·가입 시도 제한: 운영은 Better Auth 기본(10초에 3회). E2E 테스트 서버만 완화 (scripts/e2e.mjs)
     rateLimit:

@@ -5,7 +5,7 @@ import { SectionHeading } from "@/components/common/SectionHeading";
 import { QuoteCta } from "@/components/home/QuoteCta";
 import { BUSINESS_FLOW, SERVICES } from "@/constants/company";
 
-export const metadata: Metadata = { title: "SERVICE" };
+export const metadata: Metadata = { title: "SERVICE", description: "투앤아트 서비스 안내 — 고객 의류 DTG 인쇄, 소량·대량 생산, 서울·경기 지역 대응." };
 
 export default function ServicePage() {
   return (

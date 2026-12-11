@@ -11,7 +11,7 @@ import { listMyDesigns } from "@/services/designs";
 import { getMyProfile } from "@/services/profile";
 import { getDb } from "@/lib/prisma";
 
-export const metadata: Metadata = { title: "QUOTE" };
+export const metadata: Metadata = { title: "QUOTE", description: "DTG 의류 프린팅 온라인 견적 요청. 의류 종류·수량·인쇄 위치를 입력하고 디자인 파일을 첨부하세요." };
 
 const dateFmt = new Intl.DateTimeFormat("ko-KR", { dateStyle: "short", timeZone: "Asia/Seoul" });
 

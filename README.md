@@ -7,6 +7,7 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS v4 · Prisma 7 · Supabase
 - 개발 명세서: [spec.md](spec.md)
 - 진행 현황: PHASE 1 (초기 설정), PHASE 2 (홈페이지 디자인), PHASE 3 (DESIGN STUDIO), PHASE 4 (데이터베이스), PHASE 5 (견적·고객 시스템), PHASE 6 (관리자 시스템), PHASE 7 (통합 테스트) 완료
 - 테스트 보고서: [docs/test-report.md](docs/test-report.md)
+- 운영 가이드 (데이터 저장 위치, 비용, 복구, 메일·검색 설정): [docs/operations.md](docs/operations.md)
 - 테스트용 샘플 이미지: `public/images/sample/` (실제 작업물 아님, 화면에 SAMPLE 표시). 실제 사진이 준비되면 교체
 
 ## 시작하기
@@ -39,6 +40,8 @@ npm run dev                 # http://localhost:3000
 | `npm run db:generate` | Prisma Client 재생성 |
 | `npm run db:seed` | `prisma/seed.ts` 실행 (여러 번 실행해도 중복 생성 안 함) |
 | `npm run db:studio` | Prisma Studio (DB GUI) |
+| `npm run admin:list` | 관리자 계정 이메일 목록 |
+| `npm run admin:password -- <이메일> <비밀번호>` | 관리자 비밀번호 재설정 (없으면 생성) |
 | `npm run storage:setup` | Supabase Storage 버킷 생성 — `townart-private`(비공개), `townart-public`(공개) (최초 1회) |
 
 ### 데이터베이스 변경 절차 (spec §18)

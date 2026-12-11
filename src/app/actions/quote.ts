@@ -1,10 +1,15 @@
 "use server";
 
+import { after } from "next/server";
 import type { PrintSideOption } from "@/generated/prisma/enums";
 import { runAction, type ActionResult } from "@/lib/actions/result";
 import { getCurrentActor } from "@/lib/auth/server";
 import { ValidationError } from "@/lib/validations/common";
+import { notifyAdmins } from "@/lib/mail";
+import { siteUrl } from "@/lib/site-url";
 import { createQuote } from "@/services/quotes";
+
+const PRINT_SIDE_LABELS: Record<PrintSideOption, string> = { front: "앞면", back: "뒷면", both: "양면" };
 
 export type QuoteFormInput = {
   companyName: string;
@@ -53,6 +58,25 @@ export async function submitQuote(input: QuoteFormInput): Promise<ActionResult<{
       attachmentIds: input.attachmentIds,
       privacyConsent: input.privacyConsent,
     });
+    // 관리자 알림 메일 (메일 설정이 있을 때만, 응답 후 발송)
+    after(() =>
+      notifyAdmins(
+        `[TWO&ART] 새 견적 요청 ${quote.quoteNumber} — ${input.contactName.trim()}`,
+        [
+          `새 견적 요청이 접수되었습니다. (${quote.quoteNumber})`,
+          "",
+          `업체명: ${input.companyName.trim() || "-"}`,
+          `담당자: ${input.contactName.trim()}`,
+          `연락처: ${input.phone.trim()}`,
+          `이메일: ${input.email.trim() || "-"}`,
+          `의류: ${quote.clothingType} · ${quote.quantity}장 · ${PRINT_SIDE_LABELS[quote.printSide]}`,
+          `첨부 파일: ${input.attachmentIds.length}개${quote.designId ? " · DESIGN STUDIO 디자인 연결" : ""}`,
+          "",
+          `관리자 화면: ${siteUrl()}/admin/quotes/${quote.id}`,
+        ],
+        input.email.trim() || undefined,
+      ),
+    );
     return { quoteNumber: quote.quoteNumber };
   });
 }

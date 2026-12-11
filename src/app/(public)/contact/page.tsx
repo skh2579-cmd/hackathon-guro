@@ -8,7 +8,7 @@ import { InquiryForm } from "@/components/quote/InquiryForm";
 import { telHref } from "@/constants/contact";
 import { getSiteSettings } from "@/services/cached";
 
-export const metadata: Metadata = { title: "CONTACT" };
+export const metadata: Metadata = { title: "CONTACT", description: "투앤아트 연락처·주소·운영시간 안내. 전화, 이메일, 카카오톡으로 DTG 의류 프린팅 상담이 가능합니다." };
 
 type Row = { label: string; value: string; href?: string; external?: boolean };
 

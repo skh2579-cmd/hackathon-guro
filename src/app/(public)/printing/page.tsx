@@ -3,7 +3,7 @@ import { PageHero } from "@/components/common/PageHero";
 import { DtgSection } from "@/components/printing/DtgSection";
 import { QuoteCta } from "@/components/home/QuoteCta";
 
-export const metadata: Metadata = { title: "PRINTING" };
+export const metadata: Metadata = { title: "PRINTING", description: "DTG(Direct To Garment) 프린팅 소개 — 1장부터 가능한 고해상도 풀컬러 의류 인쇄." };
 
 export default function PrintingPage() {
   return (

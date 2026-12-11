@@ -4,7 +4,7 @@ import { PageHero } from "@/components/common/PageHero";
 import { QuoteCta } from "@/components/home/QuoteCta";
 import { PROCESS_STEPS } from "@/constants/company";
 
-export const metadata: Metadata = { title: "PROCESS" };
+export const metadata: Metadata = { title: "PROCESS", description: "견적 요청부터 의류 입고, 인쇄, 검수, 출고까지 투앤아트 DTG 프린팅 작업 과정." };
 
 export default function ProcessPage() {
   return (

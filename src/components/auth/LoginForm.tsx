@@ -31,6 +31,7 @@ export function LoginForm() {
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-5" noValidate>
+      {params.get("reset") === "1" && !error && <FormMessage type="success">비밀번호가 변경되었습니다. 새 비밀번호로 로그인해 주세요.</FormMessage>}
       <Field label="이메일" htmlFor="login-email" required>
         <TextInput id="login-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
       </Field>

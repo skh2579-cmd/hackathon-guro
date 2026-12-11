@@ -1,13 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AuthHeading } from "@/components/auth/AuthHeading";
+import { ForgotPasswordForm } from "@/components/auth/ForgotPasswordForm";
 import { telHref } from "@/constants/contact";
+import { isMailConfigured } from "@/lib/mail";
 import { getSiteSettings } from "@/services/cached";
 
 export const metadata: Metadata = { title: "비밀번호 찾기" };
 
-// 메일 발송 서비스가 결정되면 이메일 재설정 링크 방식으로 교체 (spec §8.1)
+// 메일 설정(RESEND_API_KEY, MAIL_FROM)이 있으면 재설정 링크 메일, 없으면 연락처 안내 (spec §8.1)
 export default async function ForgotPasswordPage() {
+  if (isMailConfigured()) {
+    return (
+      <>
+        <AuthHeading eyebrow="Forgot password?" title="비밀번호 찾기" description="가입하신 이메일 주소를 입력하시면 비밀번호 재설정 링크를 보내드립니다." />
+        <ForgotPasswordForm />
+        <BackToLogin />
+      </>
+    );
+  }
+
   const contact = await getSiteSettings();
   return (
     <>
@@ -26,9 +38,15 @@ export default async function ForgotPasswordPage() {
           </li>
         )}
       </ul>
-      <Link href="/login" className="mt-8 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline">
-        로그인으로 돌아가기
-      </Link>
+      <BackToLogin />
     </>
+  );
+}
+
+function BackToLogin() {
+  return (
+    <Link href="/login" className="mt-8 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline">
+      로그인으로 돌아가기
+    </Link>
   );
 }
