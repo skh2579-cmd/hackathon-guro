@@ -39,7 +39,7 @@ export function LoginForm() {
       </Field>
       <div className="flex items-center justify-between text-sm">
         <label className="flex cursor-pointer items-center gap-2 text-primary">
-          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="h-4 w-4 accent-[#111111]" />
+          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="h-4 w-4 accent-[#22211e]" />
           로그인 상태 유지
         </label>
         <Link href="/forgot-password" className="text-sub hover:text-primary">

@@ -111,7 +111,7 @@ export function PortfolioManager({ items, uploadsEnabled }: { items: PortfolioRo
                   {row.isSample && <span className="ml-2 bg-primary/80 px-1.5 py-0.5 text-[10px] text-secondary">SAMPLE</span>}
                 </p>
                 <label className="flex items-center gap-1.5 text-xs text-sub">
-                  <input type="checkbox" checked={row.isVisible} onChange={(e) => void toggle(row, { isVisible: e.target.checked })} className="accent-[#111111]" />
+                  <input type="checkbox" checked={row.isVisible} onChange={(e) => void toggle(row, { isVisible: e.target.checked })} className="accent-[#22211e]" />
                   홈페이지 노출
                 </label>
               </div>
@@ -163,11 +163,11 @@ export function PortfolioManager({ items, uploadsEnabled }: { items: PortfolioRo
             </Field>
           </div>
           <label className="flex items-center gap-2 text-sm text-primary">
-            <input type="checkbox" checked={draft.isVisible} onChange={(e) => setDraft({ ...draft, isVisible: e.target.checked })} className="accent-[#111111]" />
+            <input type="checkbox" checked={draft.isVisible} onChange={(e) => setDraft({ ...draft, isVisible: e.target.checked })} className="accent-[#22211e]" />
             홈페이지에 노출
           </label>
           <label className="flex items-center gap-2 text-sm text-primary">
-            <input type="checkbox" checked={draft.isSample} onChange={(e) => setDraft({ ...draft, isSample: e.target.checked })} className="accent-[#111111]" />
+            <input type="checkbox" checked={draft.isSample} onChange={(e) => setDraft({ ...draft, isSample: e.target.checked })} className="accent-[#22211e]" />
             테스트용 샘플 (화면에 SAMPLE 표시)
           </label>
           <p className="text-xs text-sub">실제 작업하지 않은 사례는 실제 고객 작업물처럼 표시하지 마세요 (spec §5.5).</p>

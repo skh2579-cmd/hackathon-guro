@@ -50,7 +50,7 @@ export default async function ContactPage() {
             ))}
           </dl>
 
-          <div className="flex flex-col gap-6 self-start rounded-[2rem] bg-accent/15 p-8 md:p-12">
+          <div className="flex flex-col gap-6 self-start rounded-[1.5rem] bg-cream p-8 shadow-card md:p-12">
             <p className="font-display text-3xl leading-tight text-primary md:text-4xl">Get a quote online.</p>
             <p className="text-[15px] leading-[1.8] text-sub">의류 종류와 수량, 인쇄 위치를 알려주시면 확인 후 견적을 안내해 드립니다.</p>
             <LinkButton href="/quote" className="self-start">

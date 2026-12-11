@@ -4,33 +4,39 @@ import { LinkButton } from "@/components/common/LinkButton";
 import { SampleBadge } from "@/components/common/SampleBadge";
 import { SITE } from "@/constants/site";
 
-// 메인 비주얼 — 세리프 슬로건 + 아치형 이미지 (티셔츠 인쇄 영역처럼 틀에 담긴 그림)
+// 메인 첫 화면 (K 시안) — 왼쪽 세리프 문구, 오른쪽 큰 사진
 export function Hero() {
   return (
-    <section className="overflow-hidden">
-      <Container className="grid items-center gap-12 pt-14 pb-20 md:pt-20 lg:grid-cols-[1.1fr_1fr] lg:gap-20 lg:pb-28">
-        <div className="flex flex-col gap-8">
-          <h1 className="font-display text-[3.25rem] leading-[1.02] text-primary sm:text-7xl xl:text-[6.5rem]">{SITE.sloganDisplay}</h1>
-          <div className="flex max-w-md flex-col gap-3 border-t border-primary/10 pt-8">
-            <p className="text-base font-semibold text-primary md:text-lg">{SITE.sloganKo}</p>
-            <p className="text-[15px] leading-[1.8] text-sub md:text-base">{SITE.mainCopy}</p>
-          </div>
+    <section className="border-b border-primary/10">
+      <div className="mx-auto grid w-full max-w-[1440px] lg:min-h-[640px] lg:grid-cols-[1fr_1.15fr]">
+        <Container className="flex flex-col justify-center gap-8 py-16 md:py-24 lg:max-w-none lg:pr-12">
+          <p className="eyebrow">{SITE.slogan.replace(/\.$/, "")}</p>
+          <h1 className="font-display text-primary">
+            <span className="block text-5xl leading-[1.1] md:text-[4.375rem]">
+              Printed with
+              <br />
+              <em className="text-accent">intention.</em>
+            </span>
+            <span className="mt-4 block text-[2.25rem] leading-[1.4] tracking-[-0.03em] md:text-[3.25rem]">한 장도 정성껏.</span>
+          </h1>
+          <p className="max-w-[440px] text-[15px] leading-[1.85] text-sub md:text-base">
+            {SITE.nameKo}는 DTG 전문 의류 프린팅 스튜디오입니다. 보내주신 옷에, 보내주신 디자인을 판 없이 원단 위에 바로 인쇄합니다.
+          </p>
           <div className="flex flex-wrap gap-3">
-            <LinkButton href="/quote">견적 문의하기</LinkButton>
-            <LinkButton href="/design-studio" variant="outline">
-              디자인 시작하기
+            <LinkButton href="/quote" arrow>
+              견적 문의하기
             </LinkButton>
             <LinkButton href="/portfolio" variant="outline">
-              포트폴리오 보기
+              작업 사례 보기
             </LinkButton>
           </div>
-        </div>
+        </Container>
 
-        <div className="relative mx-auto aspect-[4/5] w-full max-w-[520px] overflow-hidden rounded-t-full bg-secondary">
-          <Image src="/images/sample/hero-portrait.svg" alt="흰색과 검정 티셔츠 인쇄 샘플 이미지" fill priority sizes="(min-width: 1024px) 45vw, 100vw" className="object-cover" />
-          <SampleBadge className="absolute bottom-6 left-1/2 -translate-x-1/2" />
+        <div className="relative min-h-[420px] bg-sand md:min-h-[520px]">
+          <Image src="/images/sample/hero-portrait.svg" alt="흰색과 검정 티셔츠 인쇄 샘플 이미지" fill priority sizes="(min-width: 1024px) 55vw, 100vw" className="object-cover" />
+          <SampleBadge className="absolute bottom-6 left-6" />
         </div>
-      </Container>
+      </div>
     </section>
   );
 }

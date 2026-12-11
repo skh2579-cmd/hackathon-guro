@@ -1,24 +1,35 @@
 @import "tailwindcss";
 
-/* TWO&ART 디자인 토큰 (spec §4.2) — 브랜드 컬러 고정, 다크모드 자동 전환 없음 */
+/* TWO&ART 디자인 토큰 — K 시안(크림 톤 아틀리에): 크림 바탕 · 세리프 제목 · 검정 알약 버튼 · 부드러운 그림자
+   흰색·검정·베이지 계열만 사용 (빨강·파랑 등 강한 포인트 색 없음) */
 @theme inline {
-  --color-primary: #111111;
-  --color-secondary: #ffffff;
-  --color-background: #f7f7f7;
-  --color-foreground: #222222;
-  --color-sub: #777777;
-  --color-line: #e5e5e5;
-  --color-accent: #b8a88a;
+  --color-primary: #22211e;
+  /* 카드·입력칸 등 바탕보다 밝은 종이색 (어두운 면 위 글자색으로도 사용) */
+  --color-secondary: #fbf9f5;
+  --color-background: #f5f2ec;
+  --color-foreground: #22211e;
+  --color-sub: #6f6a60;
+  --color-line: #e3ddd2;
+  --color-accent: #8b8274;
+  /* 숫자 띠·연락처 칸 등 한 단계 짙은 크림 */
+  --color-cream: #efebe3;
+  /* 사진이 없을 때 자리 표시용 베이지 */
+  --color-sand: #ddd4c5;
 
   --font-sans: var(--font-geist-sans), var(--font-noto-kr), ui-sans-serif,
     system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-  /* 영문 제목: 부드러운 세리프, 한글은 Noto Sans KR 로 대체 */
-  --font-display: var(--font-young-serif), var(--font-noto-kr), Georgia, serif;
+  /* 제목: 영문 Gilda Display, 한글 Noto Serif KR */
+  --font-display: var(--font-gilda), var(--font-serif-kr), Georgia, serif;
 
-  /* 부드러운 모서리 — 크기별 위계 */
-  --radius-soft: 1.25rem;
-  --radius-panel: 2rem;
+  --radius-soft: 1.125rem;
+  --radius-panel: 1.5rem;
+
+  /* 살짝 떠 보이는 부드러운 그림자 */
+  --shadow-soft: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 6px 16px rgba(80, 70, 50, 0.12), 0 0 0 1px rgba(34, 33, 30, 0.06);
+  --shadow-card: 0 10px 30px rgba(80, 70, 50, 0.08), 0 0 0 1px rgba(34, 33, 30, 0.05);
+  --shadow-press: 0 8px 20px rgba(34, 33, 30, 0.18);
+  --shadow-inset: inset 0 2px 5px rgba(80, 70, 50, 0.08), 0 0 0 1px rgba(34, 33, 30, 0.07);
 }
 
 body {
@@ -26,6 +37,41 @@ body {
   color: var(--color-foreground);
   font-family: var(--font-sans);
   word-break: keep-all;
+}
+
+/* 작은 영문 라벨 — 앞에 가는 선 (예: —— OUR STUDIO) */
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.875rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--color-sub);
+}
+.eyebrow::before {
+  content: "";
+  width: 2.125rem;
+  border-top: 1px solid currentColor;
+}
+
+/* 버튼 속 가는 화살표 */
+.arrow {
+  position: relative;
+  display: inline-block;
+  width: 1.75rem;
+  border-top: 1px solid currentColor;
+}
+.arrow::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: -4px;
+  width: 7px;
+  height: 7px;
+  border-top: 1px solid currentColor;
+  border-right: 1px solid currentColor;
+  transform: rotate(45deg);
 }
 
 /* 키보드 포커스 표시 */

@@ -18,8 +18,8 @@ export function DesktopNav() {
               <Link
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className={`rounded-full px-3 py-1.5 text-[13px] font-medium tracking-[0.08em] transition-colors ${
-                  active ? "bg-secondary text-primary" : "text-sub hover:text-primary"
+                className={`border-b px-2.5 py-1.5 text-[12px] font-medium tracking-[0.14em] transition-colors ${
+                  active ? "border-primary text-primary" : "border-transparent text-sub hover:text-primary"
                 }`}
               >
                 {item.label}

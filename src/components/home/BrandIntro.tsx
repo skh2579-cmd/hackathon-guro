@@ -1,42 +1,35 @@
 import Image from "next/image";
 import { Container } from "@/components/common/Container";
+import { LinkButton } from "@/components/common/LinkButton";
 import { SampleBadge } from "@/components/common/SampleBadge";
-import { SectionHeading } from "@/components/common/SectionHeading";
-import { SITE } from "@/constants/site";
 import { ABOUT_US } from "@/constants/business";
+import { DTG_MACHINE } from "@/constants/company";
 
+// 작업실 소개 (K 시안 "Our studio") — 왼쪽 사진, 오른쪽 회사소개
 export function BrandIntro() {
   return (
-    <section className="py-20 md:py-32">
-      <Container className="grid items-center gap-14 lg:grid-cols-[1fr_1.1fr] lg:gap-24">
-        <div className="relative order-2 mx-auto aspect-square w-full max-w-[460px] overflow-hidden rounded-full bg-secondary lg:order-1">
-          <Image src="/images/sample/brand.svg" alt="티셔츠 인쇄 샘플 이미지" fill sizes="(min-width: 1024px) 40vw, 90vw" className="object-cover" />
-          <SampleBadge className="absolute bottom-10 left-1/2 -translate-x-1/2" />
+    <section className="pt-4 pb-20 md:pb-24">
+      <Container className="grid items-center gap-12 lg:grid-cols-2 lg:gap-16">
+        <div className="relative aspect-[4/3] overflow-hidden rounded-[1.125rem] bg-sand">
+          <Image src="/images/sample/dtg-machine.svg" alt={`${DTG_MACHINE.maker} ${DTG_MACHINE.model} 장비 샘플 일러스트`} fill sizes="(min-width: 1024px) 45vw, 100vw" className="object-cover" />
+          <SampleBadge className="absolute bottom-4 left-4" />
         </div>
-        <div className="order-1 flex flex-col gap-10 lg:order-2">
-          <SectionHeading
-            en="One shirt or a thousand, printed with care."
-            title={SITE.sloganKo}
-            description={
-              <>
-                {ABOUT_US}
-                <br />
-                {`${SITE.nameKo}는 고객이 보내주신 완제품과 재단물 의류에 DTG 인쇄 작업을 진행하며, 1장부터 대량 주문까지 서울·경기 지역을 중심으로 대응합니다.`}
-              </>
-            }
-          />
-          <dl className="grid grid-cols-3 border-t border-primary/10 pt-8">
-            {[
-              ["DTG", "인쇄 방식"],
-              ["1장부터", "최소 주문"],
-              ["서울·경기", "주요 영업 지역"],
-            ].map(([value, label]) => (
-              <div key={label} className="flex flex-col gap-1.5">
-                <dt className="order-2 text-xs text-sub md:text-sm">{label}</dt>
-                <dd className="order-1 font-display text-2xl text-primary md:text-3xl">{value}</dd>
-              </div>
-            ))}
-          </dl>
+        <div className="flex flex-col gap-6">
+          <p className="eyebrow">Our studio</p>
+          <h2 className="font-display text-[2rem] leading-[1.4] tracking-[-0.03em] text-primary md:text-[2.5rem]">
+            선명하게 찍고,
+            <br />
+            꼼꼼하게 확인합니다.
+          </h2>
+          <p className="text-[15px] leading-[1.9] text-sub md:text-base">{ABOUT_US}</p>
+          <p className="text-[15px] leading-[1.9] text-sub md:text-base">
+            {DTG_MACHINE.maker} {DTG_MACHINE.model} 장비로 사진과 그라데이션까지 색 제한 없이 인쇄하고, 인쇄가 끝난 옷은 한 장씩 검수한 뒤 출고합니다.
+          </p>
+          <div className="pt-2">
+            <LinkButton href="/printing" variant="outline" arrow>
+              PRINTING 자세히
+            </LinkButton>
+          </div>
         </div>
       </Container>
     </section>

@@ -10,7 +10,7 @@ export function DtgSection() {
       <section className="pb-20 md:pb-28">
         <Container className="grid items-center gap-14 lg:grid-cols-[1.1fr_1fr] lg:gap-24">
           <SectionHeading en="Direct to garment." title="의류에 직접 인쇄하는 DTG" description={DTG.summary} />
-          <div className="relative mx-auto aspect-[4/5] w-full max-w-[460px] overflow-hidden rounded-t-full bg-secondary">
+          <div className="relative mx-auto aspect-[4/5] w-full max-w-[460px] overflow-hidden rounded-[1.125rem] bg-sand">
             <Image src="/images/sample/dtg-detail.svg" alt="DTG 인쇄 샘플 이미지" fill sizes="(min-width: 1024px) 40vw, 90vw" className="object-cover" />
             <SampleBadge className="absolute bottom-6 left-1/2 -translate-x-1/2" />
           </div>
@@ -33,7 +33,7 @@ export function DtgSection() {
 
       <section className="py-20 md:py-28">
         <Container className="grid items-center gap-14 lg:grid-cols-[1fr_1.1fr] lg:gap-24">
-          <div className="relative order-2 mx-auto aspect-square w-full max-w-[440px] overflow-hidden rounded-full bg-secondary lg:order-1">
+          <div className="relative order-2 mx-auto aspect-[4/3] w-full max-w-[520px] overflow-hidden rounded-[1.125rem] bg-sand lg:order-1">
             <Image src="/images/sample/dtg-machine.svg" alt={`${DTG_MACHINE.maker} ${DTG_MACHINE.model} 장비 샘플 일러스트`} fill sizes="(min-width: 1024px) 40vw, 90vw" className="object-cover" />
             <SampleBadge className="absolute bottom-10 left-1/2 -translate-x-1/2" />
           </div>

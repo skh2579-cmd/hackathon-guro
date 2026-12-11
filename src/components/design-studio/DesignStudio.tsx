@@ -560,7 +560,7 @@ export function DesignStudio({ uploadsEnabled = true }: { uploadsEnabled?: boole
           />
           <label
             htmlFor="design-upload"
-            className={`flex h-14 cursor-pointer items-center justify-center rounded-full bg-primary text-sm font-medium text-secondary transition-colors hover:bg-[#2a2a2a] ${
+            className={`flex h-14 cursor-pointer items-center justify-center rounded-full bg-primary text-sm font-medium text-secondary transition-colors hover:bg-[#34322d] ${
               disabled ? "pointer-events-none opacity-50" : ""
             }`}
           >

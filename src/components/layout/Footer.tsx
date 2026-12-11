@@ -10,11 +10,14 @@ import { getSiteSettings } from "@/services/cached";
 export async function Footer() {
   const contact = await getSiteSettings();
   return (
-    <footer className="border-t border-primary/10 bg-secondary text-primary">
+    <footer className="border-t border-primary/10 bg-background text-primary">
       <Container className="flex flex-col gap-12 py-14 md:py-20">
         <div className="flex flex-col gap-12 md:flex-row md:items-start md:justify-between">
           <div className="flex flex-col gap-4">
-            <p className="font-display text-3xl">{SITE.name}</p>
+            <p className="flex flex-col leading-none">
+              <span className="font-display text-2xl tracking-[0.2em]">{SITE.name}</span>
+              <span className="mt-2 text-[9px] font-medium tracking-[0.42em] text-sub">PRINT STUDIO</span>
+            </p>
             <p className="font-display text-lg text-sub">{SITE.sloganDisplay}</p>
             <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-xs text-sub">
               {SOCIAL_LINKS.map((s) => (
@@ -111,9 +114,16 @@ export async function Footer() {
               팩스 {BUSINESS.fax} · 주소 ({BUSINESS.postalCode}) {contact.address ?? BUSINESS.address}
             </span>
           </address>
-          <p className="text-xs text-sub">© {SITE.name}. All rights reserved.</p>
         </div>
       </Container>
+      <div className="bg-primary text-[11.5px] tracking-[0.12em] text-secondary/75">
+        <Container className="flex flex-col gap-1 py-4 sm:flex-row sm:justify-between">
+          <span>
+            © {SITE.name} · {BUSINESS.companyName}
+          </span>
+          <span>All rights reserved.</span>
+        </Container>
+      </div>
     </footer>
   );
 }

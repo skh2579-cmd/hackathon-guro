@@ -3,7 +3,7 @@ import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTML
 import type { PrivacyNotice } from "@/constants/privacy";
 
 const control =
-  "w-full rounded-2xl border border-primary/10 bg-secondary px-4 text-[15px] text-primary outline-none transition-colors placeholder:text-sub/60 focus:border-primary/40 disabled:opacity-50";
+  "w-full rounded-xl border border-transparent bg-secondary px-4 text-[15px] text-primary shadow-inset outline-none transition-colors placeholder:text-sub/60 focus:border-primary/40 disabled:opacity-50";
 
 export function Field({ label, required, hint, children, htmlFor }: { label: string; required?: boolean; hint?: ReactNode; children: ReactNode; htmlFor: string }) {
   return (
@@ -35,7 +35,7 @@ export function SubmitButton({ pending, children, className = "" }: { pending: b
     <button
       type="submit"
       disabled={pending}
-      className={`flex h-14 w-full items-center justify-center rounded-full bg-primary text-sm font-medium text-secondary transition-colors hover:bg-[#2a2a2a] disabled:opacity-50 ${className}`}
+      className={`flex h-14 w-full items-center justify-center rounded-full bg-primary text-sm font-medium text-secondary shadow-press transition-colors hover:bg-[#34322d] disabled:opacity-50 ${className}`}
     >
       {pending ? "처리 중…" : children}
     </button>
@@ -65,7 +65,7 @@ export function Honeypot({ value, onChange }: { value: string; onChange: (v: str
 /** 개인정보 수집·이용 동의 (spec §7.2, §11.5) */
 export function PrivacyConsent({ notice, checked, onChange, id }: { notice: PrivacyNotice; checked: boolean; onChange: (v: boolean) => void; id: string }) {
   return (
-    <div className="flex flex-col gap-3 rounded-[1.5rem] border border-primary/10 bg-secondary p-5">
+    <div className="flex flex-col gap-3 rounded-[1.25rem] bg-secondary p-5 shadow-card">
       <p className="text-sm font-semibold text-primary">개인정보 수집·이용 동의 (필수)</p>
       <dl className="grid grid-cols-[72px_1fr] gap-x-3 gap-y-1.5 text-xs leading-relaxed text-sub">
         <dt className="text-primary">수집 항목</dt>
@@ -77,7 +77,7 @@ export function PrivacyConsent({ notice, checked, onChange, id }: { notice: Priv
       </dl>
       <p className="text-xs text-sub">동의를 거부할 수 있으며, 거부 시 접수가 제한됩니다.</p>
       <label htmlFor={id} className="flex cursor-pointer items-center gap-2.5 text-sm text-primary">
-        <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4 accent-[#111111]" />
+        <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4 accent-[#22211e]" />
         위 내용을 확인했으며 개인정보 수집·이용에 동의합니다.
       </label>
     </div>
