@@ -3,7 +3,7 @@
 // (spec §5.7 — 추후 관리자 설정 항목으로 DB에서 관리)
 
 export const SITE = {
-  name: "TOWNART",
+  name: "TWO&ART",
   nameKo: "투앤아트",
   slogan: "YOUR DESIGN, OUR PRINT.",
   /** 세리프 제목용 표기 (같은 문장, 문장형 대소문자) */

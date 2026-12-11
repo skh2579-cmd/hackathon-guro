@@ -2,9 +2,11 @@ import Link from "next/link";
 import { MAIN_NAV, SITE } from "@/constants/site";
 import { Container } from "@/components/common/Container";
 import { telHref } from "@/constants/contact";
+import { BANK_ACCOUNT, BUSINESS, COURIER, CUSTOMER_CENTER, POLICY_NAV, SOCIAL_LINKS } from "@/constants/business";
 import { getSiteSettings } from "@/services/cached";
 
 // 연락처는 관리자 설정(DB site_settings)에서 읽고, 값이 있는 항목만 표시 (spec §5.7, §10.11)
+// 사업자 정보·계좌·택배는 기존 투앤아트 사이트 정보 (constants/business.ts)
 export async function Footer() {
   const contact = await getSiteSettings();
   return (
@@ -14,24 +16,14 @@ export async function Footer() {
           <div className="flex flex-col gap-4">
             <p className="font-display text-3xl">{SITE.name}</p>
             <p className="font-display text-lg text-sub">{SITE.sloganDisplay}</p>
-            <ul className="mt-2 flex flex-col gap-1.5 text-sm text-sub">
-              {contact.phone && (
-                <li>
-                  전화{" "}
-                  <a href={telHref(contact.phone)} className="text-primary hover:underline">
-                    {contact.phone}
+            <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-xs text-sub">
+              {SOCIAL_LINKS.map((s) => (
+                <li key={s.href}>
+                  <a href={s.href} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-primary">
+                    {s.label}
                   </a>
                 </li>
-              )}
-              {contact.email && (
-                <li>
-                  이메일{" "}
-                  <a href={`mailto:${contact.email}`} className="text-primary hover:underline">
-                    {contact.email}
-                  </a>
-                </li>
-              )}
-              {contact.address && <li>주소 {contact.address}</li>}
+              ))}
             </ul>
           </div>
 
@@ -48,7 +40,79 @@ export async function Footer() {
           </nav>
         </div>
 
-        <p className="border-t border-primary/10 pt-6 text-xs text-sub">© {SITE.name}. All rights reserved.</p>
+        <div className="grid gap-10 border-t border-primary/10 pt-10 text-sm md:grid-cols-3">
+          <section className="flex flex-col gap-2">
+            <h2 className="text-xs font-semibold tracking-[0.12em]">CUSTOMER CENTER</h2>
+            <a href={telHref(CUSTOMER_CENTER.phone)} className="font-display text-2xl hover:underline">
+              {CUSTOMER_CENTER.phone}
+            </a>
+            <ul className="flex flex-col gap-1 text-xs leading-relaxed text-sub">
+              {CUSTOMER_CENTER.hours.map((h) => (
+                <li key={h}>{h}</li>
+              ))}
+              {contact.phone && (
+                <li>
+                  대표 전화{" "}
+                  <a href={telHref(contact.phone)} className="text-primary hover:underline">
+                    {contact.phone}
+                  </a>
+                </li>
+              )}
+              {contact.email && (
+                <li>
+                  이메일{" "}
+                  <a href={`mailto:${contact.email}`} className="text-primary hover:underline">
+                    {contact.email}
+                  </a>
+                </li>
+              )}
+            </ul>
+          </section>
+
+          <section className="flex flex-col gap-2">
+            <h2 className="text-xs font-semibold tracking-[0.12em]">BANK INFO</h2>
+            <p className="text-primary">
+              {BANK_ACCOUNT.bank} {BANK_ACCOUNT.number}
+            </p>
+            <p className="text-xs text-sub">예금주 {BANK_ACCOUNT.holder}</p>
+            <p className="text-xs text-sub">※ {BANK_ACCOUNT.note}</p>
+          </section>
+
+          <section className="flex flex-col gap-2">
+            <h2 className="text-xs font-semibold tracking-[0.12em]">DELIVERY</h2>
+            <p className="text-primary">
+              {COURIER.name} {COURIER.phone}
+            </p>
+            <p className="text-xs leading-relaxed text-sub">교환·반품 주소 {BUSINESS.address}</p>
+          </section>
+        </div>
+
+        <div className="flex flex-col gap-4 border-t border-primary/10 pt-6">
+          <ul className="flex flex-wrap gap-x-6 gap-y-2 text-xs">
+            {POLICY_NAV.map((item) => (
+              <li key={item.href}>
+                <Link href={item.href} className={`transition-colors hover:text-primary ${item.href === "/privacy" ? "font-semibold text-primary" : "text-sub"}`}>
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <address className="flex flex-col gap-1 text-xs not-italic leading-relaxed text-sub">
+            <span>
+              법인명(상호) {BUSINESS.companyName} · 대표자 {BUSINESS.ceo} · 사업자 등록번호 {BUSINESS.registrationNumber} ·{" "}
+              <a href={`https://www.ftc.go.kr/bizCommPop.do?wrkr_no=${BUSINESS.registrationNumber.replace(/-/g, "")}`} target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">
+                사업자정보확인
+              </a>
+            </span>
+            <span>
+              통신판매업 신고 {BUSINESS.mailOrderNumber} · 개인정보보호책임자 {BUSINESS.privacyOfficer.name}({BUSINESS.privacyOfficer.email})
+            </span>
+            <span>
+              팩스 {BUSINESS.fax} · 주소 ({BUSINESS.postalCode}) {contact.address ?? BUSINESS.address}
+            </span>
+          </address>
+          <p className="text-xs text-sub">© {SITE.name}. All rights reserved.</p>
+        </div>
       </Container>
     </footer>
   );

@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* TOWNART 디자인 토큰 (spec §4.2) — 브랜드 컬러 고정, 다크모드 자동 전환 없음 */
+/* TWO&ART 디자인 토큰 (spec §4.2) — 브랜드 컬러 고정, 다크모드 자동 전환 없음 */
 @theme inline {
   --color-primary: #111111;
   --color-secondary: #ffffff;

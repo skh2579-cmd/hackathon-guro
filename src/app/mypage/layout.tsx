@@ -4,7 +4,7 @@ import { Footer } from "@/components/layout/Footer";
 import { Container } from "@/components/common/Container";
 import { MypageNav } from "@/components/mypage/MypageNav";
 
-export const metadata: Metadata = { title: { template: "%s | 마이페이지 | TOWNART", default: "마이페이지 | TOWNART" }, robots: { index: false } };
+export const metadata: Metadata = { title: { template: "%s | 마이페이지 | TWO&ART", default: "마이페이지 | TWO&ART" }, robots: { index: false } };
 
 export default function MypageLayout({ children }: { children: React.ReactNode }) {
   return (

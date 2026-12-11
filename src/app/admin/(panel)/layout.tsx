@@ -4,7 +4,7 @@ import { AdminNav } from "@/components/admin/AdminNav";
 import { requireAdminPage } from "@/lib/auth/guard";
 
 export const metadata: Metadata = {
-  title: { template: "%s | TOWNART 관리자", default: "TOWNART 관리자" },
+  title: { template: "%s | TWO&ART 관리자", default: "TWO&ART 관리자" },
   robots: { index: false, follow: false },
 };
 
@@ -18,7 +18,7 @@ export default function AdminPanelLayout({ children }: { children: React.ReactNo
   return (
     <div className="flex min-h-screen flex-1 flex-col bg-background lg:flex-row">
       <aside className="flex shrink-0 flex-col gap-6 bg-primary px-4 py-5 text-secondary lg:sticky lg:top-0 lg:h-screen lg:w-56 lg:px-6 lg:py-8">
-        <p className="text-sm font-bold tracking-[0.25em]">TOWNART<span className="ml-2 text-[10px] font-medium tracking-[0.2em] text-accent">ADMIN</span></p>
+        <p className="text-sm font-bold tracking-[0.25em]">TWO&amp;ART<span className="ml-2 text-[10px] font-medium tracking-[0.2em] text-accent">ADMIN</span></p>
         {/* 상세 화면([id])에서는 경로가 요청 시점에 정해지므로 Suspense 필요 */}
         <Suspense fallback={<div className="h-8" />}>
           <AdminNav />

@@ -3,6 +3,7 @@ import { Container } from "@/components/common/Container";
 import { SampleBadge } from "@/components/common/SampleBadge";
 import { SectionHeading } from "@/components/common/SectionHeading";
 import { SITE } from "@/constants/site";
+import { ABOUT_US } from "@/constants/business";
 
 export function BrandIntro() {
   return (
@@ -16,7 +17,13 @@ export function BrandIntro() {
           <SectionHeading
             en="One shirt or a thousand, printed with care."
             title={SITE.sloganKo}
-            description={`${SITE.nameKo}는 DTG 전문 의류 프린팅 업체입니다. 고객이 보내주신 완제품과 재단물 의류에 인쇄 작업을 진행하며, 1장부터 대량 주문까지 서울·경기 지역을 중심으로 대응합니다.`}
+            description={
+              <>
+                {ABOUT_US}
+                <br />
+                {`${SITE.nameKo}는 고객이 보내주신 완제품과 재단물 의류에 DTG 인쇄 작업을 진행하며, 1장부터 대량 주문까지 서울·경기 지역을 중심으로 대응합니다.`}
+              </>
+            }
           />
           <dl className="grid grid-cols-3 border-t border-primary/10 pt-8">
             {[
