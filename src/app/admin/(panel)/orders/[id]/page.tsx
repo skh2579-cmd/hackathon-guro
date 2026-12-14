@@ -22,7 +22,13 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   const [o, settings] = await Promise.all([getOrderForAdmin(actor, id), getSiteSettings()]);
   return (
     <>
-      <AdminTitle title={o.orderNumber} back={{ href: "/admin/orders", label: "주문 목록" }} description={<span className="flex items-center gap-2">주문 확정 {o.confirmedAt ? formatDateTime(o.confirmedAt) : "-"} <OrderStatusBadge status={o.orderStatus} /></span>} />
+      <AdminTitle title={o.orderNumber} back={{ href: "/admin/orders", label: "주문 목록" }} description={<span className="flex items-center gap-2">주문 확정 {o.confirmedAt ? formatDateTime(o.confirmedAt) : "-"} <OrderStatusBadge status={o.orderStatus} /></span>}
+        action={
+          <a href={`/admin/print/order/${o.id}`} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center border border-primary px-4 text-sm font-medium text-primary hover:bg-primary hover:text-secondary">
+            거래명세서 보기 · PDF
+          </a>
+        }
+      />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
         <div className="flex flex-col gap-6">
           <Panel title="주문 정보">

@@ -13,6 +13,9 @@ export const BUSINESS = {
   privacyOfficer: { name: "김희연", email: "twonart@twonart.com" },
   fax: "02-928-6178",
   postalCode: "02719",
+  /** 업태·종목 (사업자등록증 기재 내용) — 견적서·거래명세서에 표시. 모르면 null (빈칸으로 인쇄) */
+  businessType: null as string | null,
+  businessItem: null as string | null,
   address: "서울특별시 성북구 정릉로 307 (정릉동) 라온유상가 B201호",
 } as const;
 
@@ -22,6 +25,9 @@ export const CUSTOMER_CENTER = {
   hours: ["평일 10:00 ~ 18:00 (점심시간 12:00 ~ 13:00)", "토요일, 일요일, 공휴일 휴무"],
   note: "통화량이 많을 때는 문의 게시판(온라인 문의)으로 문의해 주세요.",
 } as const;
+
+/** 견적서 유효기간 (견적일로부터) */
+export const QUOTE_VALID_DAYS = 14;
 
 /** 무통장 입금 계좌 */
 export const BANK_ACCOUNT = {

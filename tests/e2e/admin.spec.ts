@@ -100,6 +100,8 @@ test.describe("관리자", () => {
     expect(fileRes.status()).toBe(200);
     expect((await fileRes.body()).subarray(0, 5).toString()).toBe("%PDF-");
 
+    const quoteUrl = page.url();
+
     // 금액 입력 + 승인 → 주문 전환
     await choose(page, "#aq-status", "approved");
     await page.locator("#aq-amount").fill("300000");
@@ -122,6 +124,27 @@ test.describe("관리자", () => {
     await expect(page.getByText("인쇄 시작 E2E")).toBeVisible();
     await expect(page.getByText(/주문 확정 → 인쇄 작업 중/)).toBeVisible();
     await expectNoOverflow(page);
+
+    // 견적서 · 거래명세서 (인쇄 화면) — 금액은 한글로, 사이즈 포함
+    const orderUrl = page.url();
+    const shot = async (name: string) => {
+      if (!process.env.E2E_SHOT_DIR) return;
+      await page.screenshot({ path: `${process.env.E2E_SHOT_DIR}/${name}-${test.info().project.name}.png`, fullPage: true });
+      if (test.info().project.name === "desktop") await page.pdf({ path: `${process.env.E2E_SHOT_DIR}/${name}.pdf`, format: "A4", printBackground: true });
+    };
+    await page.goto(quoteUrl.replace("/admin/quotes/", "/admin/print/quote/"));
+    await expect(page.locator("h1", { hasText: "견적서" })).toBeVisible();
+    await expect(page.getByText("일금 삼십만원정")).toBeVisible();
+    await expect(page.getByText("S 10 · M 15 · 110(아동) 5")).toBeVisible();
+    await expect(page.getByText("244-86-01433")).toBeVisible();
+    await page.getByRole("radio", { name: "부가세 별도" }).click();
+    await expect(page.getByText("일금 삼십삼만원정")).toBeVisible(); // 300,000 + 10%
+    await shot("quote-doc");
+    await page.goto(orderUrl.replace("/admin/orders/", "/admin/print/order/"));
+    await expect(page.locator("h1", { hasText: "거래명세서" })).toBeVisible();
+    await expect(page.getByText("일금 삼십만원정")).toBeVisible();
+    await shot("order-statement");
+    await page.goto(orderUrl);
 
     // 택배 접수 엑셀 → 송장번호 일괄 입력 (배송지는 DB 로 넣음 — 주소 검색 팝업은 외부 서비스)
     await db(`update orders set recipient_name=$2, recipient_phone='010-3333-4444', postal_code='02719', address='서울 성북구 정릉로 307', address_detail='B201호' where order_number=$1`, [orderNumber, custName]);

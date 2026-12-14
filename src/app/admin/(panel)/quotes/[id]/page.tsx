@@ -23,7 +23,13 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   const originals = q.design?.assets.filter((a) => a.assetType === "original") ?? [];
   return (
     <>
-      <AdminTitle title={q.quoteNumber} back={{ href: "/admin/quotes", label: "견적 목록" }} description={<span className="flex items-center gap-2">접수 {formatDateTime(q.createdAt)} <QuoteStatusBadge status={q.status} /></span>} />
+      <AdminTitle title={q.quoteNumber} back={{ href: "/admin/quotes", label: "견적 목록" }} description={<span className="flex items-center gap-2">접수 {formatDateTime(q.createdAt)} <QuoteStatusBadge status={q.status} /></span>}
+        action={
+          <a href={`/admin/print/quote/${q.id}`} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center border border-primary px-4 text-sm font-medium text-primary hover:bg-primary hover:text-secondary">
+            견적서 보기 · PDF
+          </a>
+        }
+      />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
         <div className="flex flex-col gap-6">
           <Panel title="견적 요청 내용">
