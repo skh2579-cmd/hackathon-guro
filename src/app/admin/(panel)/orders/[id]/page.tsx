@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { DesignPreviews } from "@/components/admin/DesignPreviews";
-import { OrderInfoForm, OrderStatusForm } from "@/components/admin/forms";
-import { OrderStatusBadge } from "@/components/admin/status";
+import { OrderInfoForm, OrderPaymentForm, OrderStatusForm } from "@/components/admin/forms";
+import { OrderStatusBadge, PaymentStatusBadge } from "@/components/admin/status";
 import { AdminSkeleton, AdminTitle, Detail, Panel, RowLink } from "@/components/admin/ui";
 import { SHIRT_COLORS } from "@/constants/design-studio";
-import { ORDER_STATUS_LABELS, PRINT_SIDE_LABELS } from "@/constants/statuses";
+import { ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, PRINT_SIDE_LABELS, RECEIPT_TYPE_LABELS } from "@/constants/statuses";
 import { requireAdminPage } from "@/lib/auth/guard";
 import { formatDateTime, formatDay, formatKRW } from "@/lib/utils/format";
-import { getOrderForAdmin } from "@/services/orders";
+import { getOrderForAdmin, isPaymentOverdue, orderRecipient, paymentDueDate } from "@/services/orders";
 
 export const metadata: Metadata = { title: "주문 상세" };
 
@@ -29,6 +29,18 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
                 ["견적 ID", o.quote ? <RowLink key="q" href={`/admin/quotes/${o.quote.id}`}>{o.quote.quoteNumber}</RowLink> : "-"],
                 ["총 수량", `${o.totalQuantity.toLocaleString()}장`],
                 ["주문 금액", formatKRW(o.totalAmount)],
+                [
+                  "결제",
+                  <span key="p" className="flex flex-wrap items-center gap-2">
+                    <PaymentStatusBadge status={o.paymentStatus} overdue={isPaymentOverdue(o)} />
+                    <span className="text-sub">
+                      {PAYMENT_METHOD_LABELS[o.paymentMethod]}
+                      {o.paymentStatus === "pending" ? ` · 입금 기한 ${formatDay(paymentDueDate(o))}` : ` · ${formatKRW(o.paidAmount)} · ${formatDay(o.paidAt)}`}
+                      {o.depositorName ? ` · 입금자 ${o.depositorName}` : ""}
+                    </span>
+                  </span>,
+                ],
+                ["증빙", o.receiptType === "none" ? "-" : `${RECEIPT_TYPE_LABELS[o.receiptType]} · ${o.receiptInfo ?? ""} · ${o.receiptIssuedAt ? `발행 완료 ${formatDay(o.receiptIssuedAt)}` : "발행 전"}`],
                 ["납기일", formatDay(o.dueDate)],
                 ["출고 완료일", o.completedAt ? formatDateTime(o.completedAt) : "-"],
               ]}
@@ -68,6 +80,16 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
           </Panel>
         </div>
         <div className="flex flex-col gap-6">
+          <Panel title="결제 · 증빙">
+            <OrderPaymentForm
+              key={`${o.paymentStatus}-${o.paidAmount ?? ""}-${o.receiptType}-${o.depositorName ?? ""}-${o.receiptIssuedAt ? 1 : 0}`}
+              id={o.id}
+              totalAmount={o.totalAmount}
+              value={o}
+              recipient={orderRecipient(o)}
+              cancelled={o.orderStatus === "cancelled"}
+            />
+          </Panel>
           <Panel title="진행 상태 변경">
             <OrderStatusForm id={o.id} status={o.orderStatus} />
           </Panel>

@@ -50,6 +50,26 @@ enum OrderStatus {
   cancelled
 }
 
+/// 결제 상태 — 무통장 입금은 관리자가 입금 확인, 카드 결제(2단계)는 승인 시 자동
+enum PaymentStatus {
+  pending
+  paid
+  refunded
+}
+
+/// 결제 수단 — 2단계에서 card 사용
+enum PaymentMethod {
+  bank_transfer
+  card
+}
+
+/// 증빙 요청 종류
+enum ReceiptType {
+  none
+  tax_invoice
+  cash_receipt
+}
+
 enum PrintSideOption {
   front
   back
@@ -236,27 +256,39 @@ model QuoteRequest {
 
 /// spec §10.5 확정 주문 — 견적 승인만으로 자동 생성되지 않음 (§7.5)
 model Order {
-  id            String        @id @default(uuid())
-  orderNumber   String        @unique @map("order_number")
-  customerId    String        @map("customer_id")
-  customer      Customer      @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  quoteId       String?       @unique @map("quote_id")
-  quote         QuoteRequest? @relation(fields: [quoteId], references: [id], onDelete: SetNull)
-  orderStatus   OrderStatus   @default(confirmed) @map("order_status")
-  totalQuantity Int           @map("total_quantity")
-  totalAmount   Int           @map("total_amount")
-  dueDate       DateTime?     @map("due_date") @db.Date
-  adminMemo     String?       @map("admin_memo")
-  confirmedAt   DateTime?     @map("confirmed_at")
-  completedAt   DateTime?     @map("completed_at")
-  createdAt     DateTime      @default(now()) @map("created_at")
-  updatedAt     DateTime      @updatedAt @map("updated_at")
+  id              String        @id @default(uuid())
+  orderNumber     String        @unique @map("order_number")
+  customerId      String        @map("customer_id")
+  customer        Customer      @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  quoteId         String?       @unique @map("quote_id")
+  quote           QuoteRequest? @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  orderStatus     OrderStatus   @default(confirmed) @map("order_status")
+  totalQuantity   Int           @map("total_quantity")
+  totalAmount     Int           @map("total_amount")
+  dueDate         DateTime?     @map("due_date") @db.Date
+  adminMemo       String?       @map("admin_memo")
+  /// 결제 (무통장 입금 관리, 2026-12-14)
+  paymentStatus   PaymentStatus @default(pending) @map("payment_status")
+  paymentMethod   PaymentMethod @default(bank_transfer) @map("payment_method")
+  paidAmount      Int?          @map("paid_amount")
+  paidAt          DateTime?     @map("paid_at")
+  /// 고객이 알려준(또는 관리자가 기록한) 입금자명
+  depositorName   String?       @map("depositor_name")
+  receiptType     ReceiptType   @default(none) @map("receipt_type")
+  /// 증빙 발행 정보 — 세금계산서: 사업자등록번호·이메일 / 현금영수증: 휴대폰·사업자번호
+  receiptInfo     String?       @map("receipt_info")
+  receiptIssuedAt DateTime?     @map("receipt_issued_at")
+  confirmedAt     DateTime?     @map("confirmed_at")
+  completedAt     DateTime?     @map("completed_at")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
 
   items      OrderItem[]
   statusLogs OrderStatusLog[]
 
   @@index([customerId])
   @@index([orderStatus, createdAt])
+  @@index([paymentStatus])
   @@map("orders")
 }
 

@@ -2,7 +2,7 @@
 // 관리자 Server Actions (spec §9) — 모든 서비스 함수가 requireAdmin 으로 다시 검사하고, 변경은 작업 이력에 기록된다.
 
 import { revalidatePath, updateTag } from "next/cache";
-import type { InquiryStatus, OrderStatus, QuoteStatus } from "@/generated/prisma/enums";
+import type { InquiryStatus, OrderStatus, PaymentStatus, QuoteStatus, ReceiptType } from "@/generated/prisma/enums";
 import { runAction, type ActionResult } from "@/lib/actions/result";
 import { requireAdmin } from "@/lib/auth/actor";
 import { getCurrentActor } from "@/lib/auth/server";
@@ -12,7 +12,7 @@ import { cleanupOrphanAssets, getAssetUrl } from "@/services/assets";
 import { linkCustomerToUser, updateCustomer } from "@/services/customers";
 import { approveDesign } from "@/services/designs";
 import { updateInquiry } from "@/services/inquiries";
-import { convertQuoteToOrder, updateOrder, updateOrderStatus } from "@/services/orders";
+import { convertQuoteToOrder, sendOrderEmail, updateOrder, updateOrderPayment, updateOrderStatus } from "@/services/orders";
 import {
   confirmPortfolioUpload,
   createPortfolio,
@@ -54,36 +54,45 @@ function parseAmount(value: string | number | null | undefined): number | null {
 export async function adminUpdateQuote(
   id: string,
   input: { status: QuoteStatus; quotedAmount: string; adminMemo: string; customerNote: string; sendEmail: boolean },
-): Promise<ActionResult<{ mailedTo?: string; mailError?: string }>> {
+): Promise<ActionResult<MailResult>> {
   return runAction(async () => {
     const actor = await admin();
     await updateQuote(actor, id, { status: input.status, quotedAmount: parseAmount(input.quotedAmount), adminMemo: input.adminMemo, customerNote: input.customerNote });
-    let result: { mailedTo?: string; mailError?: string } = {};
-    if (input.sendEmail) {
-      try {
-        result = { mailedTo: (await sendQuoteEmail(actor, id)).to };
-      } catch (e) {
-        if (!(e instanceof ValidationError)) throw e;
-        result = { mailError: e.message };
-      }
-    }
+    const result = input.sendEmail ? await trySend(() => sendQuoteEmail(actor, id)) : {};
     revalidatePath("/admin", "layout");
     revalidatePath("/mypage/quotes");
     return result;
   });
 }
 
-export async function adminConvertQuote(id: string, input: { totalAmount: string; dueDate: string; shirtColor: string; memo: string }): Promise<ActionResult<{ orderId: string; orderNumber: string }>> {
+/** 메일 발송 — 실패해도 앞선 저장은 유지하고 사유만 돌려준다 */
+async function trySend(send: () => Promise<{ to: string }>): Promise<MailResult> {
+  try {
+    return { mailedTo: (await send()).to };
+  } catch (e) {
+    if (!(e instanceof ValidationError)) throw e;
+    return { mailError: e.message };
+  }
+}
+type MailResult = { mailedTo?: string; mailError?: string };
+
+export async function adminConvertQuote(
+  id: string,
+  input: { totalAmount: string; dueDate: string; shirtColor: string; memo: string; sendEmail: boolean },
+): Promise<ActionResult<{ orderId: string; orderNumber: string } & MailResult>> {
   return runAction(async () => {
+    const actor = await admin();
     const amount = parseAmount(input.totalAmount);
-    const order = await convertQuoteToOrder(await admin(), id, {
+    const order = await convertQuoteToOrder(actor, id, {
       totalAmount: amount ?? undefined,
       dueDate: parseDay(input.dueDate),
       shirtColor: input.shirtColor || null,
       memo: input.memo,
     });
+    const mail = input.sendEmail ? await trySend(() => sendOrderEmail(actor, order.id, "confirmed")) : {};
     revalidatePath("/admin", "layout");
-    return { orderId: order.id, orderNumber: order.orderNumber };
+    revalidatePath("/mypage", "layout");
+    return { orderId: order.id, orderNumber: order.orderNumber, ...mail };
   });
 }
 
@@ -94,6 +103,38 @@ export async function adminUpdateOrderStatus(id: string, status: OrderStatus, me
     await updateOrderStatus(await admin(), id, status, memo);
     revalidatePath("/admin", "layout");
     return undefined;
+  });
+}
+
+/** 결제·증빙 저장. sendEmail 이고 이번 저장으로 입금 확인이 되면 입금 확인 메일 발송 */
+export async function adminUpdateOrderPayment(
+  id: string,
+  input: { paymentStatus: PaymentStatus; paidAmount: string; paidAt: string; depositorName: string; receiptType: ReceiptType; receiptInfo: string; receiptIssued: boolean; sendEmail: boolean },
+): Promise<ActionResult<MailResult>> {
+  return runAction(async () => {
+    const actor = await admin();
+    const { becamePaid } = await updateOrderPayment(actor, id, {
+      paymentStatus: input.paymentStatus,
+      paidAmount: parseAmount(input.paidAmount),
+      paidAt: parseDay(input.paidAt),
+      depositorName: input.depositorName,
+      receiptType: input.receiptType,
+      receiptInfo: input.receiptInfo,
+      receiptIssued: input.receiptIssued,
+    });
+    const mail = input.sendEmail && becamePaid ? await trySend(() => sendOrderEmail(actor, id, "paid")) : {};
+    revalidatePath("/admin", "layout");
+    revalidatePath("/mypage", "layout");
+    return mail;
+  });
+}
+
+/** 입금 안내 메일 (다시) 보내기 */
+export async function adminSendPaymentGuide(id: string): Promise<ActionResult<MailResult>> {
+  return runAction(async () => {
+    const mail = await trySend(async () => sendOrderEmail(await admin(), id, "confirmed"));
+    revalidatePath("/admin", "layout");
+    return mail;
   });
 }
 

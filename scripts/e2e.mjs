@@ -33,6 +33,9 @@ const env = {
   ADMIN_NAME: ADMIN.name,
   NEXT_TELEMETRY_DISABLED: "1",
   E2E_RELAXED_RATE_LIMIT: "1",
+  // 테스트가 실제 메일(관리자 알림, 견적·입금 안내)을 보내지 않도록 메일 기능 끄기
+  RESEND_API_KEY: "",
+  MAIL_FROM: "",
 };
 const run = (cmd, cmdArgs, extra = {}) => {
   const r = spawnSync(cmd, cmdArgs, { stdio: "inherit", env: { ...env, ...extra }, shell: process.platform === "win32" });

@@ -5,7 +5,7 @@ import { AuthorizationError, NotFoundError, type Actor } from "@/lib/auth/actor"
 import { getDb } from "@/lib/prisma";
 import { ValidationError } from "@/lib/validations/common";
 import { createQuote, getQuote, listAllQuotes, listMyQuotes, updateQuote, type QuoteInput } from "./quotes";
-import { convertQuoteToOrder, getOrder, listMyOrders, updateOrderStatus } from "./orders";
+import { convertQuoteToOrder, getOrder, isPaymentOverdue, listMyOrders, paymentDueDate, sendOrderEmail, submitMyPaymentInfo, updateOrderPayment, updateOrderStatus } from "./orders";
 import { getDesign, listMyDesigns, saveDesign, type DesignInput } from "./designs";
 import { createInquiry, listAllInquiries, listMyInquiries } from "./inquiries";
 import { createPortfolio, loadPublicPortfolio } from "./portfolio";
@@ -22,6 +22,8 @@ import { approveDesign } from "./designs";
 const skip = process.env.DB_TEST_SKIP === "1";
 // 테스트는 실제 Supabase 버킷을 건드리지 않도록 로컬 저장소 사용
 process.env.SUPABASE_SERVICE_ROLE_KEY = "";
+// 테스트가 실제 메일을 보내지 않도록 메일 설정 비움
+process.env.RESEND_API_KEY = "";
 
 async function createUser(role: "customer" | "admin", name: string): Promise<NonNullable<Actor>> {
   const id = randomUUID();
@@ -154,6 +156,53 @@ describe.skipIf(skip)("DB 서비스 · 권한", () => {
       ]);
       expect(logs[1]).toMatchObject({ changedById: admin.userId, memo: "인쇄 시작" });
     });
+
+    it("무통장 입금: 고객은 본인 입금 대기 주문에만 입금 정보 입력, 입금 확인은 관리자만", async () => {
+      const [order] = await listMyOrders(alice);
+      expect(order).toMatchObject({ paymentStatus: "pending", paymentMethod: "bank_transfer", receiptType: "none", paidAmount: null });
+
+      // 다른 고객은 존재 여부도 모름, 증빙 정보 없이 증빙 요청 불가
+      await expect(submitMyPaymentInfo(bob, order.id, { depositorName: "밥", receiptType: "none" })).rejects.toBeInstanceOf(NotFoundError);
+      await expect(submitMyPaymentInfo(alice, order.id, { depositorName: "홍길동", receiptType: "tax_invoice", receiptInfo: " " })).rejects.toBeInstanceOf(ValidationError);
+      await submitMyPaymentInfo(alice, order.id, { depositorName: "홍길동(테스트상사)", receiptType: "tax_invoice", receiptInfo: "123-45-67890, tax@example.com" });
+      expect(await getOrder(alice, order.id)).toMatchObject({ depositorName: "홍길동(테스트상사)", receiptType: "tax_invoice", receiptInfo: "123-45-67890, tax@example.com" });
+
+      // 입금 확인: 관리자만. 금액을 비우면 주문 금액
+      const payment = { paymentStatus: "paid" as const, receiptType: "tax_invoice" as const, receiptInfo: "123-45-67890, tax@example.com", receiptIssued: false, depositorName: "홍길동(테스트상사)" };
+      await expect(updateOrderPayment(alice, order.id, payment)).rejects.toBeInstanceOf(AuthorizationError);
+      const first = await updateOrderPayment(admin, order.id, payment);
+      expect(first.becamePaid).toBe(true);
+      expect(first.order).toMatchObject({ paymentStatus: "paid", paidAmount: 300000 });
+      expect(first.order.paidAt).toBeInstanceOf(Date);
+      // 같은 상태로 다시 저장하면 '이번에 입금 확인'이 아님 (메일 중복 방지), 발행 완료 기록
+      const second = await updateOrderPayment(admin, order.id, { ...payment, receiptIssued: true });
+      expect(second.becamePaid).toBe(false);
+      expect(second.order.receiptIssuedAt).toBeInstanceOf(Date);
+
+      // 입금 확인 후에는 고객이 바꿀 수 없음
+      await expect(submitMyPaymentInfo(alice, order.id, { depositorName: "다른 이름", receiptType: "none" })).rejects.toBeInstanceOf(ValidationError);
+      // 입금 대기로 되돌리면 입금 정보 초기화
+      const reverted = await updateOrderPayment(admin, order.id, { ...payment, paymentStatus: "pending" });
+      expect(reverted.order).toMatchObject({ paymentStatus: "pending", paidAmount: null, paidAt: null });
+
+      const summaries = (await listActivity(admin, { targetType: "order", targetId: order.id })).map((l) => l.summary);
+      expect(summaries.some((s) => s.includes("결제 입금 대기 → 입금 확인 (300,000원)"))).toBe(true);
+      expect(summaries.some((s) => s.includes("고객이 입금 정보 입력"))).toBe(true);
+
+      // 메일 설정이 없으면 보내지 않고 사유를 알림 (테스트는 실제 메일을 보내지 않음)
+      await expect(sendOrderEmail(admin, order.id, "confirmed")).rejects.toThrow("메일 설정");
+      await expect(sendOrderEmail(alice, order.id, "confirmed")).rejects.toBeInstanceOf(AuthorizationError);
+    });
+
+    it("입금 기한: 확정 후 7일이 지난 입금 대기만 '기한 지남' (취소 제외)", () => {
+      const confirmedAt = new Date("2026-12-01T00:00:00Z");
+      const base = { paymentStatus: "pending" as const, orderStatus: "confirmed" as const, confirmedAt, createdAt: confirmedAt };
+      expect(paymentDueDate(base).toISOString()).toBe("2026-12-08T00:00:00.000Z");
+      expect(isPaymentOverdue(base, new Date("2026-12-07T23:00:00Z"))).toBe(false);
+      expect(isPaymentOverdue(base, new Date("2026-12-08T01:00:00Z"))).toBe(true);
+      expect(isPaymentOverdue({ ...base, paymentStatus: "paid" }, new Date("2026-12-20T00:00:00Z"))).toBe(false);
+      expect(isPaymentOverdue({ ...base, orderStatus: "cancelled" }, new Date("2026-12-20T00:00:00Z"))).toBe(false);
+    });
   });
 
   describe("디자인", () => {
@@ -264,7 +313,9 @@ describe.skipIf(skip)("DB 서비스 · 권한", () => {
       const logs = await listActivity(admin);
       const actions = logs.map((l) => l.action);
       expect(actions).toEqual(expect.arrayContaining(["quote.update", "quote.convert", "order.status", "settings.update", "portfolio.create"]));
-      expect(logs.every((l) => l.actorId === admin.userId)).toBe(true);
+      // 고객이 남기는 이력은 입금 정보 입력뿐 (관리자가 확인할 수 있도록 같은 이력에 기록)
+      const byCustomer = logs.filter((l) => l.actorId !== admin.userId);
+      expect(byCustomer.map((l) => [l.action, l.actorId])).toEqual([["order.payment_info", alice.userId]]);
     });
     it("고객 누적 통계·회원 연결", async () => {
       const [aliceCustomer] = (await listCustomers(admin, { search: "앨리스" })).items;

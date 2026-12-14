@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { OrderStatusBadge, toOptions } from "@/components/admin/status";
+import { OrderStatusBadge, PaymentStatusBadge, toOptions } from "@/components/admin/status";
 import { AdminSkeleton, AdminTitle, FilterTabs, Pagination, RowLink, SearchBox, Table, Td, toSearch } from "@/components/admin/ui";
-import { ORDER_STATUS_LABELS, PRINT_SIDE_LABELS } from "@/constants/statuses";
+import { ORDER_STATUS_LABELS, PAYMENT_STATUS_LABELS, PRINT_SIDE_LABELS } from "@/constants/statuses";
 import type { OrderStatus } from "@/generated/prisma/enums";
 import { requireAdminPage } from "@/lib/auth/guard";
 import { formatDate, formatDay, formatKRW } from "@/lib/utils/format";
 import { parsePage } from "@/lib/utils/pagination";
-import { listAllOrders } from "@/services/orders";
+import { isPaymentOverdue, listAllOrders, type PaymentFilter } from "@/services/orders";
 
 export const metadata: Metadata = { title: "주문 관리" };
 const BASE = "/admin/orders";
@@ -16,12 +16,14 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
   const actor = await requireAdminPage(BASE);
   const sp = toSearch(await searchParams);
   const status = sp.status && sp.status in ORDER_STATUS_LABELS ? (sp.status as OrderStatus) : undefined;
-  const result = await listAllOrders(actor, { status, search: sp.q, page: parsePage(sp.page) });
+  const payment = sp.payment && (sp.payment in PAYMENT_STATUS_LABELS || sp.payment === "overdue") ? (sp.payment as PaymentFilter) : undefined;
+  const result = await listAllOrders(actor, { status, payment, search: sp.q, page: parsePage(sp.page) });
   return (
     <>
       <FilterTabs basePath={BASE} current={status} options={toOptions(ORDER_STATUS_LABELS)} search={sp} />
-      <SearchBox basePath={BASE} value={sp.q} placeholder="주문번호, 고객명, 업체명" hidden={{ status }} />
-      <Table head={["주문번호", "주문일", "고객", "작업", "수량", "주문 금액", "납기일", "상태"]} empty={result.items.length === 0}>
+      <FilterTabs basePath={BASE} current={payment} param="payment" allLabel="결제 전체" options={[...toOptions(PAYMENT_STATUS_LABELS), { value: "overdue", label: "입금 기한 지남" }]} search={sp} />
+      <SearchBox basePath={BASE} value={sp.q} placeholder="주문번호, 고객명, 업체명" hidden={{ status, payment }} />
+      <Table head={["주문번호", "주문일", "고객", "작업", "수량", "주문 금액", "결제", "납기일", "상태"]} empty={result.items.length === 0}>
         {result.items.map((o) => (
           <tr key={o.id}>
             <Td><RowLink href={`${BASE}/${o.id}`}>{o.orderNumber}</RowLink></Td>
@@ -33,6 +35,7 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
             <Td className="text-xs">{o.items.map((i) => `${i.clothingType} · ${PRINT_SIDE_LABELS[i.printSide]}`).join(", ")}</Td>
             <Td className="whitespace-nowrap">{o.totalQuantity.toLocaleString()}장</Td>
             <Td className="whitespace-nowrap">{formatKRW(o.totalAmount)}</Td>
+            <Td className="whitespace-nowrap"><PaymentStatusBadge status={o.paymentStatus} overdue={isPaymentOverdue(o)} /></Td>
             <Td className="whitespace-nowrap">{formatDay(o.dueDate)}</Td>
             <Td><OrderStatusBadge status={o.orderStatus} /></Td>
           </tr>

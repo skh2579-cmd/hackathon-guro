@@ -97,7 +97,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
                 주문 <RowLink href={`/admin/orders/${q.order.id}`}>{q.order.orderNumber}</RowLink> <OrderStatusBadge status={q.order.orderStatus} />
               </p>
             ) : (
-              <ConvertOrderForm key={`${q.status}-${q.quotedAmount ?? ""}`} id={q.id} quotedAmount={q.quotedAmount} desiredDueDate={q.desiredDueDate} approved={q.status === "approved"} />
+              <ConvertOrderForm key={`${q.status}-${q.quotedAmount ?? ""}`} id={q.id} quotedAmount={q.quotedAmount} desiredDueDate={q.desiredDueDate} approved={q.status === "approved"} recipient={quoteRecipient(q)} />
             )}
           </Panel>
         </div>

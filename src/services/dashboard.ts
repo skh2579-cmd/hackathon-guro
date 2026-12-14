@@ -1,6 +1,7 @@
 import "server-only";
 import { requireAdmin, type Actor } from "@/lib/auth/actor";
 import { getDb } from "@/lib/prisma";
+import { paymentWhere } from "./orders";
 
 /** 한국 시간 기준 이번 달 1일 0시 (UTC Date) */
 export function startOfMonthKST(now = new Date()): Date {
@@ -18,11 +19,13 @@ export async function getDashboardStats(actor: Actor, now = new Date()) {
   const monthStart = startOfMonthKST(now);
   const active = { orderStatus: { not: "cancelled" as const } };
 
-  const [customers, quoteGroups, orderGroups, newInquiries, totals, monthTotals, recentQuotes, recentInquiries] = await Promise.all([
+  const [customers, quoteGroups, orderGroups, newInquiries, unpaid, overduePayments, totals, monthTotals, recentQuotes, recentInquiries] = await Promise.all([
     db.customer.count(),
     db.quoteRequest.groupBy({ by: ["status"], _count: { _all: true } }),
     db.order.groupBy({ by: ["orderStatus"], _count: { _all: true } }),
     db.inquiry.count({ where: { status: "new" } }),
+    db.order.aggregate({ where: { ...active, paymentStatus: "pending" }, _sum: { totalAmount: true }, _count: { _all: true } }),
+    db.order.count({ where: paymentWhere("overdue", now) }),
     db.order.aggregate({ where: active, _sum: { totalQuantity: true, totalAmount: true }, _count: { _all: true } }),
     db.order.aggregate({ where: { ...active, confirmedAt: { gte: monthStart } }, _sum: { totalQuantity: true, totalAmount: true }, _count: { _all: true } }),
     db.quoteRequest.findMany({ orderBy: { createdAt: "desc" }, take: 5, include: { customer: { select: { companyName: true, contactName: true } } } }),
@@ -42,6 +45,8 @@ export async function getDashboardStats(actor: Actor, now = new Date()) {
     inspectedOrders: orderCount("inspected"),
     shippedOrders: orderCount("shipped"),
     newInquiries,
+    unpaid: { orders: unpaid._count._all, amount: unpaid._sum.totalAmount ?? 0 },
+    overduePayments,
     total: { orders: totals._count._all, quantity: totals._sum.totalQuantity ?? 0, amount: totals._sum.totalAmount ?? 0 },
     month: { orders: monthTotals._count._all, quantity: monthTotals._sum.totalQuantity ?? 0, amount: monthTotals._sum.totalAmount ?? 0, start: monthStart },
     recentQuotes,

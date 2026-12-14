@@ -34,6 +34,14 @@ async function Content() {
         </div>
       </section>
       <section className="flex flex-col gap-3">
+        <h2 className="text-xs font-medium tracking-[0.2em] text-sub">결제 (무통장 입금, 취소 제외)</h2>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <StatCard label="입금 대기" value={s.unpaid.orders} href="/admin/orders?payment=pending" tone={s.unpaid.orders ? "accent" : "default"} />
+          <StatCard label="입금 대기 금액" value={formatKRW(s.unpaid.amount)} href="/admin/orders?payment=pending" />
+          <StatCard label="입금 기한 지남" value={s.overduePayments} href="/admin/orders?payment=overdue" tone={s.overduePayments ? "accent" : "default"} />
+        </div>
+      </section>
+      <section className="flex flex-col gap-3">
         <h2 className="text-xs font-medium tracking-[0.2em] text-sub">주문 수량 · 매출 (취소 제외, 주문 확정 기준)</h2>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <StatCard label={`${month} 주문 수량`} value={`${s.month.quantity.toLocaleString()}장`} />

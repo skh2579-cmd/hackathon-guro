@@ -11,8 +11,7 @@ import { claimableAttachmentIds } from "./assets";
 import { resolveCustomer, type ContactInput } from "./customers";
 import { MAX_QUOTE_ATTACHMENTS } from "@/lib/validations/upload-policy";
 import { nextNumber } from "./sequences";
-import { loadSiteSettings } from "./settings";
-import { adminNotifyRecipients, isMailConfigured, MailError, sendMail } from "@/lib/mail";
+import { customerEmail, sendCustomerMail } from "./customer-mail";
 import { siteUrl } from "@/lib/site-url";
 import { formatDay, formatKRW } from "@/lib/utils/format";
 
@@ -175,7 +174,7 @@ export async function updateQuote(
 
 /** 견적 메일을 받을 고객 주소 — 견적 접수 때 입력한 이메일, 없으면 회원 계정 이메일 */
 export function quoteRecipient(quote: { customer: { email: string }; user: { email: string } | null }): string | null {
-  return quote.customer.email.trim() || quote.user?.email || null;
+  return customerEmail(quote.customer.email, quote.user?.email);
 }
 
 /**
@@ -187,11 +186,7 @@ export async function sendQuoteEmail(actor: Actor, id: string): Promise<{ to: st
   const quote = await getDb().quoteRequest.findUnique({ where: { id }, include: { customer: true, user: { select: { email: true } } } });
   if (!quote) throw new NotFoundError();
   if (quote.quotedAmount === null) throw new ValidationError("견적 금액을 입력한 뒤 메일을 보낼 수 있습니다.");
-  const to = quoteRecipient(quote);
-  if (!to) throw new ValidationError("고객 이메일이 없어 메일을 보낼 수 없습니다. 전화·문자로 안내해 주세요.");
-  if (!isMailConfigured()) throw new ValidationError("메일 설정(RESEND_API_KEY, MAIL_FROM)이 없어 메일을 보낼 수 없습니다.");
 
-  const [contact, site] = [await loadSiteSettings(), siteUrl()];
   const lines = [
     `안녕하세요, ${quote.customer.contactName}님. TWO&ART입니다.`,
     "요청하신 견적을 안내해 드립니다.",
@@ -203,27 +198,10 @@ export async function sendQuoteEmail(actor: Actor, id: string): Promise<{ to: st
     `견적 금액: ${formatKRW(quote.quotedAmount)}`,
   ];
   if (quote.customerNote) lines.push("", "[안내 사항]", quote.customerNote);
-  if (quote.userId) lines.push("", `견적 내역은 마이페이지에서도 확인하실 수 있습니다: ${site}/mypage/quotes`);
-  lines.push("", "진행을 원하시거나 궁금한 점이 있으시면 이 메일에 회신하시거나 아래 연락처로 문의해 주세요.");
-  if (contact.phone) lines.push(`전화: ${contact.phone}`);
-  if (contact.email) lines.push(`이메일: ${contact.email}`);
-  if (contact.businessHours) lines.push(`상담 시간: ${contact.businessHours}`);
-  lines.push("", "감사합니다.", "TWO&ART PRINT STUDIO");
+  if (quote.userId) lines.push("", `견적 내역은 마이페이지에서도 확인하실 수 있습니다: ${siteUrl()}/mypage/quotes`);
+  lines.push("", "진행을 원하시면 이 메일에 회신하시거나 아래 연락처로 알려 주세요.");
 
-  try {
-    await sendMail({
-      to,
-      subject: `[TWO&ART] 견적 안내 ${quote.quoteNumber} — ${formatKRW(quote.quotedAmount)}`,
-      text: lines.join("\n"),
-      replyTo: contact.email ?? adminNotifyRecipients()[0],
-    });
-  } catch (e) {
-    console.error("[mail] 견적 메일 실패", e);
-    if (e instanceof MailError && e.status === 403) {
-      throw new ValidationError("메일 도메인 인증 전이라 고객에게 보낼 수 없습니다. 도메인을 Resend에 인증하고 MAIL_FROM을 바꾸면 발송됩니다. (지금은 Resend 가입 메일로만 발송 가능)");
-    }
-    throw new ValidationError("메일 발송에 실패했습니다. 잠시 후 다시 시도해 주세요.");
-  }
+  const to = await sendCustomerMail(quoteRecipient(quote), `[TWO&ART] 견적 안내 ${quote.quoteNumber} — ${formatKRW(quote.quotedAmount)}`, lines);
   await logActivity(getDb(), actor, { action: "quote.email", targetType: "quote", targetId: id, summary: `${quote.quoteNumber}: 견적 메일 발송 → ${to} (${formatKRW(quote.quotedAmount)})` });
   return { to };
 }

@@ -1,5 +1,5 @@
 // 상태값 한글 표시 (spec §7.4, §9.6, §9.7). 값 자체는 DB enum (prisma/schema.prisma) 과 일치해야 한다.
-import type { DesignStatus, InquiryStatus, OrderStatus, PrintSideOption, QuoteStatus } from "@/generated/prisma/enums";
+import type { DesignStatus, InquiryStatus, OrderStatus, PaymentMethod, PaymentStatus, PrintSideOption, QuoteStatus, ReceiptType } from "@/generated/prisma/enums";
 
 export const QUOTE_STATUS_LABELS: Record<QuoteStatus, string> = {
   received: "접수",
@@ -55,3 +55,23 @@ export const INQUIRY_TYPES = ["인쇄 문의", "견적 문의", "주문·배송"
 
 /** 견적 양식 선택지 (spec §7.2) — 1차 개발은 반팔 티셔츠 중심, 기타 의류는 상담 */
 export const CLOTHING_TYPES = ["반팔 티셔츠", "긴팔 티셔츠", "맨투맨", "후드티", "기타 (요청사항에 기재)"] as const;
+
+export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
+  pending: "입금 대기",
+  paid: "입금 확인",
+  refunded: "환불",
+};
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  bank_transfer: "무통장 입금",
+  card: "카드 결제",
+};
+
+export const RECEIPT_TYPE_LABELS: Record<ReceiptType, string> = {
+  none: "필요 없음",
+  tax_invoice: "세금계산서",
+  cash_receipt: "현금영수증",
+};
+
+/** 무통장 입금 기한 (이용안내: 7일 이내 입금) */
+export const PAYMENT_DUE_DAYS = 7;

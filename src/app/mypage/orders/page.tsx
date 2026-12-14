@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { EmptyState, Info, ListSkeleton, MypageTitle, StatusBadge } from "@/components/mypage/ui";
-import { ORDER_STATUS_LABELS, PRINT_SIDE_LABELS } from "@/constants/statuses";
+import { PaymentInfoForm } from "@/components/mypage/PaymentInfoForm";
+import { BANK_ACCOUNT } from "@/constants/business";
+import { ORDER_STATUS_LABELS, PAYMENT_STATUS_LABELS, PRINT_SIDE_LABELS, RECEIPT_TYPE_LABELS } from "@/constants/statuses";
 import { requireLogin } from "@/lib/auth/guard";
 import { getStorage } from "@/lib/storage";
 import { formatDate, formatDay, formatKRW } from "@/lib/utils/format";
-import { listMyOrders } from "@/services/orders";
+import { isPaymentOverdue, listMyOrders, paymentDueDate } from "@/services/orders";
 import { getDb } from "@/lib/prisma";
 
 export const metadata: Metadata = { title: "주문 내역" };
@@ -55,7 +57,32 @@ async function Content() {
           <dl className="mt-4 grid grid-cols-2 gap-4 border-t border-primary/10 pt-4 md:grid-cols-4">
             <Info label="주문 금액">{formatKRW(o.totalAmount)}</Info>
             <Info label="납기 예정일">{formatDay(o.dueDate)}</Info>
+            <Info label="결제">
+              <StatusBadge tone={o.paymentStatus === "pending" ? "accent" : o.paymentStatus === "refunded" ? "muted" : "default"}>{PAYMENT_STATUS_LABELS[o.paymentStatus]}</StatusBadge>
+            </Info>
+            {o.paymentStatus !== "pending" && <Info label="입금일">{formatDay(o.paidAt)}</Info>}
+            {o.receiptType !== "none" && (
+              <Info label="증빙">
+                {RECEIPT_TYPE_LABELS[o.receiptType]} · {o.receiptIssuedAt ? "발행 완료" : "발행 전"}
+              </Info>
+            )}
           </dl>
+          {o.paymentStatus === "pending" && o.orderStatus !== "cancelled" && (
+            <div className="mt-4 flex flex-col gap-4 rounded-[1.25rem] bg-background p-5">
+              <div className="flex flex-col gap-1.5 text-sm">
+                <p className="font-semibold text-primary">입금 안내</p>
+                <p className="text-primary">
+                  {BANK_ACCOUNT.bank} <span className="font-semibold">{BANK_ACCOUNT.number}</span> (예금주 {BANK_ACCOUNT.holder})
+                </p>
+                <p className="text-primary">
+                  입금하실 금액 <span className="font-semibold">{formatKRW(o.totalAmount)}</span> · 입금 기한 {formatDay(paymentDueDate(o))}
+                  {isPaymentOverdue(o) && <span className="text-red-700"> (기한이 지났습니다. 고객센터로 문의해 주세요)</span>}
+                </p>
+                <p className="text-xs text-sub">{BANK_ACCOUNT.note} 입금이 확인되면 제작을 시작합니다.</p>
+              </div>
+              <PaymentInfoForm orderId={o.id} initial={o} />
+            </div>
+          )}
         </li>
       ))}
     </ul>

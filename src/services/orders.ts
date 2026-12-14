@@ -1,14 +1,19 @@
 import "server-only";
-import { ORDER_STATUS_LABELS } from "@/constants/statuses";
+import { BANK_ACCOUNT } from "@/constants/business";
+import { ORDER_STATUS_LABELS, PAYMENT_DUE_DAYS, PAYMENT_STATUS_LABELS, PRINT_SIDE_LABELS, RECEIPT_TYPE_LABELS } from "@/constants/statuses";
 import type { Prisma } from "@/generated/prisma/client";
 import { pageArgs, paged } from "@/lib/utils/pagination";
 import { logActivity } from "./activity";
-import type { OrderStatus } from "@/generated/prisma/enums";
+import type { OrderStatus, PaymentStatus, ReceiptType } from "@/generated/prisma/enums";
 import { isAdmin, NotFoundError, requireAdmin, requireUser, type Actor } from "@/lib/auth/actor";
 import { getDb } from "@/lib/prisma";
 import { optionalAmount, optionalText, requireOneOf, ValidationError } from "@/lib/validations/common";
 import { nextNumber } from "./sequences";
+import { customerEmail, sendCustomerMail } from "./customer-mail";
+import { siteUrl } from "@/lib/site-url";
+import { formatDay, formatKRW } from "@/lib/utils/format";
 
+const DAY_MS = 24 * 60 * 60 * 1000;
 const ORDER_STATUSES: OrderStatus[] = ["quote_received", "consulting", "quote_sent", "confirmed", "waiting", "printing", "inspected", "shipped", "cancelled"];
 
 /**
@@ -88,12 +93,22 @@ export async function getOrder(actor: Actor, id: string) {
 
 // ---- 관리자 (spec §9.5, §9.6) ----
 
-export async function listAllOrders(actor: Actor, opts: { status?: OrderStatus; search?: string; page?: number } = {}) {
+/** 결제 필터 — overdue: 입금 기한이 지난 입금 대기 (취소 제외) */
+export type PaymentFilter = PaymentStatus | "overdue";
+
+export function paymentWhere(filter: PaymentFilter | undefined, now = new Date()): Prisma.OrderWhereInput {
+  if (!filter) return {};
+  if (filter !== "overdue") return { paymentStatus: filter };
+  return { paymentStatus: "pending", orderStatus: { not: "cancelled" }, confirmedAt: { lt: new Date(now.getTime() - PAYMENT_DUE_DAYS * DAY_MS) } };
+}
+
+export async function listAllOrders(actor: Actor, opts: { status?: OrderStatus; payment?: PaymentFilter; search?: string; page?: number } = {}) {
   requireAdmin(actor);
   const page = opts.page ?? 1;
   const q = opts.search?.trim();
   const where: Prisma.OrderWhereInput = {
     ...(opts.status ? { orderStatus: opts.status } : {}),
+    ...paymentWhere(opts.payment),
     ...(q
       ? {
           OR: [
@@ -122,7 +137,7 @@ export async function getOrderForAdmin(actor: Actor, id: string) {
   const order = await getDb().order.findUnique({
     where: { id },
     include: {
-      customer: true,
+      customer: { include: { user: { select: { email: true } } } },
       quote: { select: { id: true, quoteNumber: true } },
       items: { include: { design: { select: { id: true, designNumber: true, frontPreviewPath: true } } } },
       statusLogs: { orderBy: { createdAt: "desc" }, include: { changedBy: { select: { name: true, email: true } } } },
@@ -171,4 +186,171 @@ export async function updateOrder(actor: Actor, id: string, input: { dueDate?: D
     await logActivity(tx, actor, { action: "order.update", targetType: "order", targetId: id, summary: `${current.orderNumber}: 납기·메모 수정` });
     return updated;
   });
+}
+
+// ---- 결제 (무통장 입금 관리) ----
+
+const PAYMENT_STATUSES: PaymentStatus[] = ["pending", "paid", "refunded"];
+const RECEIPT_TYPES: ReceiptType[] = ["none", "tax_invoice", "cash_receipt"];
+
+/** 입금 기한 — 주문 확정일로부터 7일 (이용안내 기준) */
+export function paymentDueDate(order: { confirmedAt: Date | null; createdAt: Date }): Date {
+  return new Date((order.confirmedAt ?? order.createdAt).getTime() + PAYMENT_DUE_DAYS * DAY_MS);
+}
+
+/** 입금 대기인데 기한이 지난 주문 (취소된 주문 제외). 자동 취소는 하지 않고 관리자에게 표시만 한다 */
+export function isPaymentOverdue(order: { paymentStatus: PaymentStatus; orderStatus: OrderStatus; confirmedAt: Date | null; createdAt: Date }, now = new Date()): boolean {
+  return order.paymentStatus === "pending" && order.orderStatus !== "cancelled" && now > paymentDueDate(order);
+}
+
+function validateReceipt(type: unknown, info: unknown): { receiptType: ReceiptType; receiptInfo: string | null } {
+  const receiptType = requireOneOf(type, RECEIPT_TYPES, "증빙 종류");
+  if (receiptType === "none") return { receiptType, receiptInfo: null };
+  const receiptInfo = optionalText(info, 300);
+  if (!receiptInfo) {
+    throw new ValidationError(receiptType === "tax_invoice" ? "세금계산서를 받을 사업자등록번호와 이메일을 입력해 주세요." : "현금영수증을 받을 휴대폰 번호 또는 사업자등록번호를 입력해 주세요.");
+  }
+  return { receiptType, receiptInfo };
+}
+
+export type OrderPaymentInput = {
+  paymentStatus: PaymentStatus;
+  /** 입금 확인·환불일 때 입금액. 비우면 주문 금액 */
+  paidAmount?: number | null;
+  /** 입금일. 비우면 지금 */
+  paidAt?: Date | null;
+  depositorName?: string | null;
+  receiptType: ReceiptType;
+  receiptInfo?: string | null;
+  /** 증빙 발행 완료 여부 */
+  receiptIssued: boolean;
+};
+
+/** 결제·증빙 정보 저장 (관리자). becamePaid: 이번 저장으로 '입금 확인'이 되었는지 (입금 확인 메일용) */
+export async function updateOrderPayment(actor: Actor, id: string, input: OrderPaymentInput) {
+  requireAdmin(actor);
+  return getDb().$transaction(async (tx) => {
+    const current = await tx.order.findUnique({ where: { id } });
+    if (!current) throw new NotFoundError();
+    const paymentStatus = requireOneOf(input.paymentStatus, PAYMENT_STATUSES, "결제 상태");
+
+    let paidAmount: number | null = null;
+    let paidAt: Date | null = null;
+    if (paymentStatus !== "pending") {
+      paidAmount = optionalAmount(input.paidAmount ?? current.paidAmount ?? current.totalAmount, "입금액");
+      if (!paidAmount) throw new ValidationError("입금액을 입력해 주세요.");
+      paidAt = input.paidAt ?? current.paidAt ?? new Date();
+    }
+    const receipt = validateReceipt(input.receiptType, input.receiptInfo);
+    const receiptIssuedAt = receipt.receiptType !== "none" && input.receiptIssued ? (current.receiptIssuedAt ?? new Date()) : null;
+    const depositorName = optionalText(input.depositorName, 50);
+
+    const updated = await tx.order.update({
+      where: { id },
+      data: { paymentStatus, paidAmount, paidAt, depositorName, ...receipt, receiptIssuedAt },
+    });
+
+    const changes: string[] = [];
+    if (paymentStatus !== current.paymentStatus) {
+      changes.push(`결제 ${PAYMENT_STATUS_LABELS[current.paymentStatus]} → ${PAYMENT_STATUS_LABELS[paymentStatus]}${paidAmount ? ` (${paidAmount.toLocaleString()}원)` : ""}`);
+    } else if (paidAmount !== current.paidAmount) {
+      changes.push(`입금액 ${current.paidAmount?.toLocaleString() ?? "-"} → ${paidAmount?.toLocaleString() ?? "-"}`);
+    }
+    if (depositorName !== current.depositorName) changes.push(`입금자명 ${depositorName ?? "-"}`);
+    if (receipt.receiptType !== current.receiptType || receipt.receiptInfo !== current.receiptInfo) changes.push(`증빙 ${RECEIPT_TYPE_LABELS[receipt.receiptType]}`);
+    if (!!receiptIssuedAt !== !!current.receiptIssuedAt) changes.push(receiptIssuedAt ? "증빙 발행 완료" : "증빙 발행 취소");
+    if (changes.length) {
+      await logActivity(tx, actor, { action: "order.payment", targetType: "order", targetId: id, summary: `${current.orderNumber}: ${changes.join(", ")}` });
+    }
+    return { order: updated, becamePaid: current.paymentStatus !== "paid" && paymentStatus === "paid" };
+  });
+}
+
+/** 고객이 입금자명·증빙 요청을 알려줌 (본인 주문, 입금 대기일 때만) */
+export async function submitMyPaymentInfo(actor: Actor, id: string, input: { depositorName?: string | null; receiptType: ReceiptType; receiptInfo?: string | null }) {
+  const user = requireUser(actor);
+  const order = await getDb().order.findFirst({ where: { id, customer: { userId: user.userId } } });
+  if (!order) throw new NotFoundError();
+  if (order.paymentStatus !== "pending" || order.orderStatus === "cancelled") {
+    throw new ValidationError("입금이 확인되었거나 취소된 주문은 여기서 바꿀 수 없습니다. 고객센터로 문의해 주세요.");
+  }
+  const receipt = validateReceipt(input.receiptType, input.receiptInfo);
+  const depositorName = optionalText(input.depositorName, 50);
+  return getDb().$transaction(async (tx) => {
+    const updated = await tx.order.update({ where: { id }, data: { depositorName, ...receipt } });
+    await logActivity(tx, actor, {
+      action: "order.payment_info",
+      targetType: "order",
+      targetId: id,
+      summary: `${order.orderNumber}: 고객이 입금 정보 입력 (입금자명 ${depositorName ?? "-"}, 증빙 ${RECEIPT_TYPE_LABELS[receipt.receiptType]})`,
+    });
+    return updated;
+  });
+}
+
+/**
+ * 고객 안내 메일 (관리자).
+ * - confirmed: 주문 확정 · 입금 안내 (계좌, 금액, 기한)
+ * - paid: 입금 확인 · 제작 시작 안내
+ */
+export async function sendOrderEmail(actor: Actor, id: string, kind: "confirmed" | "paid"): Promise<{ to: string }> {
+  requireAdmin(actor);
+  const order = await getDb().order.findUnique({
+    where: { id },
+    include: { customer: { include: { user: { select: { email: true } } } }, items: true },
+  });
+  if (!order) throw new NotFoundError();
+  if (kind === "paid" && order.paymentStatus !== "paid") throw new ValidationError("입금 확인된 주문만 입금 확인 메일을 보낼 수 있습니다.");
+  if (kind === "confirmed" && order.paymentStatus !== "pending") throw new ValidationError("입금 대기 중인 주문만 입금 안내 메일을 보낼 수 있습니다.");
+
+  const member = !!order.customer.userId;
+  const items = order.items.map((i) => `${i.clothingType} · ${i.quantity.toLocaleString("ko-KR")}장 · ${i.printingMethod} ${PRINT_SIDE_LABELS[i.printSide]}`);
+  const lines = [`안녕하세요, ${order.customer.contactName}님. TWO&ART입니다.`];
+  let subject: string;
+  if (kind === "confirmed") {
+    subject = `[TWO&ART] 주문 확정 및 입금 안내 ${order.orderNumber} — ${formatKRW(order.totalAmount)}`;
+    lines.push(
+      "주문이 확정되었습니다. 아래 계좌로 입금해 주시면 확인 후 제작을 시작합니다.",
+      "",
+      `주문 번호: ${order.orderNumber}`,
+      ...items.map((t) => `작업: ${t}`),
+      `납기 예정일: ${formatDay(order.dueDate)}`,
+      `결제 금액: ${formatKRW(order.totalAmount)}`,
+      "",
+      "[입금 계좌]",
+      `${BANK_ACCOUNT.bank} ${BANK_ACCOUNT.number} (예금주 ${BANK_ACCOUNT.holder})`,
+      `입금 기한: ${formatDay(paymentDueDate(order))}까지 (기한 내 입금되지 않으면 주문이 취소될 수 있습니다)`,
+      BANK_ACCOUNT.note,
+      "",
+      member
+        ? `입금자명이나 세금계산서·현금영수증이 필요하시면 마이페이지 → 주문 내역에서 알려 주세요: ${siteUrl()}/mypage/orders`
+        : "입금자명이 다르거나 세금계산서·현금영수증이 필요하시면 이 메일에 회신으로 알려 주세요. (세금계산서: 사업자등록번호·이메일)",
+    );
+  } else {
+    subject = `[TWO&ART] 입금 확인 ${order.orderNumber}`;
+    lines.push(
+      "입금이 확인되었습니다. 감사합니다. 순서대로 제작을 진행하겠습니다.",
+      "",
+      `주문 번호: ${order.orderNumber}`,
+      `입금액: ${formatKRW(order.paidAmount)}`,
+      `입금일: ${formatDay(order.paidAt)}`,
+      `납기 예정일: ${formatDay(order.dueDate)}`,
+    );
+    if (order.receiptType !== "none") lines.push("", `요청하신 ${RECEIPT_TYPE_LABELS[order.receiptType]}은(는) 발행 후 안내해 드리겠습니다.`);
+    if (member) lines.push("", `진행 상황은 마이페이지에서 확인하실 수 있습니다: ${siteUrl()}/mypage/orders`);
+  }
+
+  const to = await sendCustomerMail(customerEmail(order.customer.email, order.customer.user?.email), subject, lines);
+  await logActivity(getDb(), actor, {
+    action: "order.email",
+    targetType: "order",
+    targetId: id,
+    summary: `${order.orderNumber}: ${kind === "confirmed" ? "입금 안내" : "입금 확인"} 메일 발송 → ${to}`,
+  });
+  return { to };
+}
+
+/** 주문 안내 메일을 받을 고객 주소 (관리자 화면 표시용) */
+export function orderRecipient(order: { customer: { email: string; user?: { email: string } | null } }): string | null {
+  return customerEmail(order.customer.email, order.customer.user?.email);
 }

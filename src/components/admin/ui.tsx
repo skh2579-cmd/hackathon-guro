@@ -52,15 +52,30 @@ const qs = (base: Search, patch: Search) => {
 };
 
 /** 상태 필터 탭 (링크) */
-export function FilterTabs({ basePath, current, options, search }: { basePath: string; current?: string; options: { value: string; label: string }[]; search: Search }) {
+export function FilterTabs({
+  basePath,
+  current,
+  options,
+  search,
+  param = "status",
+  allLabel = "전체",
+}: {
+  basePath: string;
+  current?: string;
+  options: { value: string; label: string }[];
+  search: Search;
+  /** 바꿀 검색 조건 이름 (기본 status) */
+  param?: string;
+  allLabel?: string;
+}) {
   return (
     <div className="mb-4 flex flex-wrap gap-1.5">
-      {[{ value: "", label: "전체" }, ...options].map((o) => {
+      {[{ value: "", label: allLabel }, ...options].map((o) => {
         const active = (current ?? "") === o.value;
         return (
           <Link
             key={o.value}
-            href={`${basePath}${qs(search, { status: o.value || undefined, page: undefined })}`}
+            href={`${basePath}${qs(search, { [param]: o.value || undefined, page: undefined })}`}
             className={`border px-3 py-1.5 text-xs ${active ? "border-primary bg-primary text-secondary" : "border-line bg-secondary text-sub hover:text-primary"}`}
           >
             {o.label}
