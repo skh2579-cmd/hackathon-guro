@@ -99,11 +99,15 @@ export async function adminConvertQuote(
 
 // ---- 주문 ----
 
-export async function adminUpdateOrderStatus(id: string, status: OrderStatus, memo: string): Promise<ActionResult> {
+/** 주문 상태 변경. 출고 완료로 바꾸면서 sendEmail 이면 출고 안내 메일 */
+export async function adminUpdateOrderStatus(id: string, status: OrderStatus, memo: string, sendEmail = false): Promise<ActionResult<MailResult>> {
   return runAction(async () => {
-    await updateOrderStatus(await admin(), id, status, memo);
+    const actor = await admin();
+    await updateOrderStatus(actor, id, status, memo);
+    const mail = sendEmail && status === "shipped" ? await trySend(() => sendOrderEmail(actor, id, "shipped")) : {};
     revalidatePath("/admin", "layout");
-    return undefined;
+    revalidatePath("/mypage", "layout");
+    return mail;
   });
 }
 
@@ -111,10 +115,10 @@ export async function adminUpdateOrderStatus(id: string, status: OrderStatus, me
 export async function adminUpdateOrderPayment(
   id: string,
   input: { paymentStatus: PaymentStatus; paidAmount: string; paidAt: string; depositorName: string; receiptType: ReceiptType; receiptInfo: string; receiptIssued: boolean; sendEmail: boolean },
-): Promise<ActionResult<MailResult>> {
+): Promise<ActionResult<MailResult & { advanced: boolean }>> {
   return runAction(async () => {
     const actor = await admin();
-    const { becamePaid } = await updateOrderPayment(actor, id, {
+    const { becamePaid, advanced } = await updateOrderPayment(actor, id, {
       paymentStatus: input.paymentStatus,
       paidAmount: parseAmount(input.paidAmount),
       paidAt: parseDay(input.paidAt),
@@ -126,7 +130,7 @@ export async function adminUpdateOrderPayment(
     const mail = input.sendEmail && becamePaid ? await trySend(() => sendOrderEmail(actor, id, "paid")) : {};
     revalidatePath("/admin", "layout");
     revalidatePath("/mypage", "layout");
-    return mail;
+    return { ...mail, advanced };
   });
 }
 

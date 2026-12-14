@@ -236,10 +236,26 @@ export function ConvertOrderForm({
 
 // ───────── 주문 ─────────
 
-export function OrderStatusForm({ id, status }: { id: string; status: OrderStatus }) {
+export function OrderStatusForm({
+  id,
+  status,
+  recipient,
+  pickup,
+  trackingNumber,
+}: {
+  id: string;
+  status: OrderStatus;
+  /** 출고 안내 메일 받는 고객 주소 (없으면 null) */
+  recipient: string | null;
+  /** 방문 수령 주문 */
+  pickup: boolean;
+  trackingNumber: string | null;
+}) {
   const [next, setNext] = useState<OrderStatus>(status);
   const [memo, setMemo] = useState("");
+  const [sendEmail, setSendEmail] = useState(false);
   const { pending, msg, run } = useAction();
+  const mailOn = next === "shipped" && recipient !== null && sendEmail;
   return (
     <form
       className="flex flex-col gap-4"
@@ -247,12 +263,21 @@ export function OrderStatusForm({ id, status }: { id: string; status: OrderStatu
         e.preventDefault();
         if (next === status) return;
         if (next === "cancelled" && !window.confirm("주문을 취소 상태로 변경할까요?")) return;
-        if (await run(() => adminUpdateOrderStatus(id, next, memo), "상태를 변경했습니다.")) setMemo("");
+        if (await run(() => adminUpdateOrderStatus(id, next, memo, mailOn), (d) => mailMsg(d, "상태를 변경했습니다.", pickup ? "수령 안내 메일" : "출고 안내 메일"))) setMemo("");
       }}
     >
       <div className="grid gap-4 sm:grid-cols-[200px_1fr]">
         <Field label="변경할 상태" htmlFor="os-status">
-          <Select id="os-status" value={next} onChange={(e) => setNext(e.target.value as OrderStatus)}>
+          <Select
+            id="os-status"
+            value={next}
+            onChange={(e) => {
+              const v = e.target.value as OrderStatus;
+              setNext(v);
+              // 출고 완료로 바꿀 때는 출고 안내 메일을 기본으로 켠다
+              setSendEmail(v === "shipped" && recipient !== null);
+            }}
+          >
             {Object.entries(ORDER_STATUS_LABELS).map(([v, l]) => (
               <option key={v} value={v}>
                 {l}
@@ -261,13 +286,31 @@ export function OrderStatusForm({ id, status }: { id: string; status: OrderStatu
           </Select>
         </Field>
         <Field label="변경 메모" htmlFor="os-memo">
-          <TextInput id="os-memo" value={memo} onChange={(e) => setMemo(e.target.value)} maxLength={1000} placeholder="예: 인쇄 시작, 택배 송장번호 등" />
+          <TextInput id="os-memo" value={memo} onChange={(e) => setMemo(e.target.value)} maxLength={1000} placeholder="예: 인쇄 시작, 검수 완료 등" />
         </Field>
       </div>
+      {next === "shipped" && next !== status && (
+        <>
+          {!pickup && !trackingNumber && (
+            <p className="rounded-xl bg-red-50 px-4 py-3 text-xs text-red-700">송장번호가 아직 없습니다. 위 &lsquo;받는 방법 · 배송지&rsquo;에 먼저 넣으면 메일에 배송 조회 링크가 함께 담깁니다.</p>
+          )}
+          {recipient ? (
+            <MailCheckbox
+              id="os-send"
+              checked={sendEmail}
+              onChange={setSendEmail}
+              label={pickup ? "고객에게 제작 완료 · 방문 수령 안내 메일 보내기" : "고객에게 출고 안내 메일 보내기"}
+              detail={`받는 사람: ${recipient}${!pickup && trackingNumber ? ` · 송장번호 ${trackingNumber}와 배송 조회 링크가 담깁니다.` : ""}`}
+            />
+          ) : (
+            <p className="text-xs text-sub">고객 이메일이 없어 안내 메일을 보낼 수 없습니다. 전화·문자로 알려 주세요.</p>
+          )}
+        </>
+      )}
       {msg && <FormMessage type={msg.type}>{msg.text}</FormMessage>}
       <div>
         <Btn pending={pending} disabled={next === status}>
-          상태 변경
+          {mailOn ? "상태 변경하고 메일 보내기" : "상태 변경"}
         </Btn>
       </div>
     </form>
@@ -339,7 +382,20 @@ export type PaymentFormValue = {
   receiptIssuedAt: string | Date | null;
 };
 
-export function OrderPaymentForm({ id, totalAmount, value, recipient, cancelled }: { id: string; totalAmount: number; value: PaymentFormValue; recipient: string | null; cancelled: boolean }) {
+export function OrderPaymentForm({
+  id,
+  totalAmount,
+  value,
+  recipient,
+  orderStatus,
+}: {
+  id: string;
+  totalAmount: number;
+  value: PaymentFormValue;
+  recipient: string | null;
+  orderStatus: OrderStatus;
+}) {
+  const cancelled = orderStatus === "cancelled";
   const initial = {
     paymentStatus: value.paymentStatus,
     paidAmount: value.paidAmount?.toString() ?? "",
@@ -362,7 +418,10 @@ export function OrderPaymentForm({ id, totalAmount, value, recipient, cancelled 
         className="flex flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault();
-          void run(() => adminUpdateOrderPayment(id, { ...form, sendEmail }), (d) => mailMsg(d, "저장했습니다.", "입금 확인 메일"));
+          void run(
+            () => adminUpdateOrderPayment(id, { ...form, sendEmail }),
+            (d) => mailMsg(d, d.advanced ? "저장했고, 주문 상태를 ‘제작 대기’로 넘겼습니다." : "저장했습니다.", "입금 확인 메일"),
+          );
         }}
       >
         <div className="grid gap-4 sm:grid-cols-2">
@@ -426,6 +485,7 @@ export function OrderPaymentForm({ id, totalAmount, value, recipient, cancelled 
             {RECEIPT_TYPE_LABELS[form.receiptType]} 발행 완료
           </label>
         )}
+        {becomingPaid && orderStatus === "confirmed" && <p className="text-xs text-sub">저장하면 주문 상태가 &lsquo;주문 확정&rsquo;에서 &lsquo;제작 대기&rsquo;로 자동으로 넘어갑니다.</p>}
         {becomingPaid &&
           (recipient ? (
             <MailCheckbox id="op-send" checked={form.sendEmail} onChange={(v) => setForm({ ...form, sendEmail: v })} label="저장하면서 고객에게 입금 확인 메일 보내기" detail={`받는 사람: ${recipient}`} />

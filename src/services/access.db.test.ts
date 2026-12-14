@@ -384,8 +384,22 @@ describe.skipIf(skip)("DB 서비스 · 권한", () => {
       await updateOrderShipping(admin, order.id, { deliveryMethod: "parcel", ...address, trackingNumber: "123-4567-8901" });
       expect((await getOrder(bob, order.id)).trackingNumber).toBe("123-4567-8901");
 
+      // 입금 확인하면 '주문 확정' → '제작 대기' 자동 진행 (이력 남김)
+      const paid = await updateOrderPayment(admin, order.id, { paymentStatus: "paid", receiptType: "none", receiptIssued: false });
+      expect(paid).toMatchObject({ becamePaid: true, advanced: true });
+      const afterPaid = await getOrder(admin, order.id);
+      expect(afterPaid.orderStatus).toBe("waiting");
+      expect(afterPaid.statusLogs.at(-1)).toMatchObject({ previousStatus: "confirmed", newStatus: "waiting", memo: "입금 확인", changedById: admin.userId });
+      // 이미 진행 중인 주문은 다시 입금 확인해도 상태를 건드리지 않음
+      await updateOrderPayment(admin, order.id, { paymentStatus: "pending", receiptType: "none", receiptIssued: false });
+      expect((await updateOrderPayment(admin, order.id, { paymentStatus: "paid", receiptType: "none", receiptIssued: false })).advanced).toBe(false);
+
+      // 출고 안내 메일은 출고 완료 주문만
+      await expect(sendOrderEmail(admin, order.id, "shipped")).rejects.toThrow("출고 완료된 주문만");
+
       // 출고 후에는 고객 수정 불가
       await updateOrderStatus(admin, order.id, "shipped");
+      await expect(sendOrderEmail(admin, order.id, "shipped")).rejects.toThrow("메일 설정"); // 테스트는 메일 끔
       await expect(submitMyShipping(bob, order.id, { deliveryMethod: "pickup" })).rejects.toBeInstanceOf(ValidationError);
 
       // 방문 수령으로 바꾸면 주소·송장번호 정리

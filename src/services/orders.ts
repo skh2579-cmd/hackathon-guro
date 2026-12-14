@@ -1,5 +1,5 @@
 import "server-only";
-import { BANK_ACCOUNT } from "@/constants/business";
+import { BANK_ACCOUNT, COURIER } from "@/constants/business";
 import { DELIVERY_METHOD_LABELS, ORDER_STATUS_LABELS, PAYMENT_DUE_DAYS, PAYMENT_STATUS_LABELS, PRINT_SIDE_LABELS, RECEIPT_TYPE_LABELS } from "@/constants/statuses";
 import type { Prisma } from "@/generated/prisma/client";
 import { pageArgs, paged } from "@/lib/utils/pagination";
@@ -236,7 +236,11 @@ export type OrderPaymentInput = {
   receiptIssued: boolean;
 };
 
-/** 결제·증빙 정보 저장 (관리자). becamePaid: 이번 저장으로 '입금 확인'이 되었는지 (입금 확인 메일용) */
+/**
+ * 결제·증빙 정보 저장 (관리자).
+ * becamePaid: 이번 저장으로 '입금 확인'이 되었는지 (입금 확인 메일용)
+ * advanced: 그래서 주문이 '주문 확정' → '제작 대기'로 넘어갔는지
+ */
 export async function updateOrderPayment(actor: Actor, id: string, input: OrderPaymentInput) {
   requireAdmin(actor);
   return getDb().$transaction(async (tx) => {
@@ -254,13 +258,27 @@ export async function updateOrderPayment(actor: Actor, id: string, input: OrderP
     const receipt = validateReceipt(input.receiptType, input.receiptInfo);
     const receiptIssuedAt = receipt.receiptType !== "none" && input.receiptIssued ? (current.receiptIssuedAt ?? new Date()) : null;
     const depositorName = optionalText(input.depositorName, 50);
+    const becamePaid = current.paymentStatus !== "paid" && paymentStatus === "paid";
+    // 입금 확인 시 '주문 확정' 주문은 '제작 대기'로 자동 진행 (다른 상태는 그대로)
+    const advanced = becamePaid && current.orderStatus === "confirmed";
 
     const updated = await tx.order.update({
       where: { id },
-      data: { paymentStatus, paidAmount, paidAt, depositorName, ...receipt, receiptIssuedAt },
+      data: {
+        paymentStatus,
+        paidAmount,
+        paidAt,
+        depositorName,
+        ...receipt,
+        receiptIssuedAt,
+        ...(advanced
+          ? { orderStatus: "waiting" as const, statusLogs: { create: { previousStatus: "confirmed" as const, newStatus: "waiting" as const, changedById: actor?.userId ?? null, memo: "입금 확인" } } }
+          : {}),
+      },
     });
 
     const changes: string[] = [];
+    if (advanced) changes.push(`상태 ${ORDER_STATUS_LABELS.confirmed} → ${ORDER_STATUS_LABELS.waiting} (입금 확인)`);
     if (paymentStatus !== current.paymentStatus) {
       changes.push(`결제 ${PAYMENT_STATUS_LABELS[current.paymentStatus]} → ${PAYMENT_STATUS_LABELS[paymentStatus]}${paidAmount ? ` (${paidAmount.toLocaleString()}원)` : ""}`);
     } else if (paidAmount !== current.paidAmount) {
@@ -272,7 +290,7 @@ export async function updateOrderPayment(actor: Actor, id: string, input: OrderP
     if (changes.length) {
       await logActivity(tx, actor, { action: "order.payment", targetType: "order", targetId: id, summary: `${current.orderNumber}: ${changes.join(", ")}` });
     }
-    return { order: updated, becamePaid: current.paymentStatus !== "paid" && paymentStatus === "paid" };
+    return { order: updated, becamePaid, advanced };
   });
 }
 
@@ -298,12 +316,16 @@ export async function submitMyPaymentInfo(actor: Actor, id: string, input: { dep
   });
 }
 
+export type OrderEmailKind = "confirmed" | "paid" | "shipped";
+const ORDER_EMAIL_LABELS: Record<OrderEmailKind, string> = { confirmed: "입금 안내", paid: "입금 확인", shipped: "출고 안내" };
+
 /**
  * 고객 안내 메일 (관리자).
  * - confirmed: 주문 확정 · 입금 안내 (계좌, 금액, 기한)
  * - paid: 입금 확인 · 제작 시작 안내
+ * - shipped: 출고 안내 (택배: 송장번호·배송 조회 / 방문 수령: 수령 안내)
  */
-export async function sendOrderEmail(actor: Actor, id: string, kind: "confirmed" | "paid"): Promise<{ to: string }> {
+export async function sendOrderEmail(actor: Actor, id: string, kind: OrderEmailKind): Promise<{ to: string }> {
   requireAdmin(actor);
   const order = await getDb().order.findUnique({
     where: { id },
@@ -312,6 +334,7 @@ export async function sendOrderEmail(actor: Actor, id: string, kind: "confirmed"
   if (!order) throw new NotFoundError();
   if (kind === "paid" && order.paymentStatus !== "paid") throw new ValidationError("입금 확인된 주문만 입금 확인 메일을 보낼 수 있습니다.");
   if (kind === "confirmed" && order.paymentStatus !== "pending") throw new ValidationError("입금 대기 중인 주문만 입금 안내 메일을 보낼 수 있습니다.");
+  if (kind === "shipped" && order.orderStatus !== "shipped") throw new ValidationError("출고 완료된 주문만 출고 안내 메일을 보낼 수 있습니다.");
 
   const member = !!order.customer.userId;
   const items = order.items.map((i) => `${i.clothingType} · ${i.quantity.toLocaleString("ko-KR")}장 · ${i.printingMethod} ${PRINT_SIDE_LABELS[i.printSide]}`);
@@ -338,6 +361,20 @@ export async function sendOrderEmail(actor: Actor, id: string, kind: "confirmed"
         ? `배송지, 입금자명, 세금계산서·현금영수증 요청은 마이페이지 → 주문 내역에서 입력·수정하실 수 있습니다: ${siteUrl()}/mypage/orders`
         : "배송지가 바뀌었거나, 입금자명이 다르거나, 세금계산서·현금영수증이 필요하시면 이 메일에 회신으로 알려 주세요. (세금계산서: 사업자등록번호·이메일)",
     );
+  } else if (kind === "shipped") {
+    const pickup = order.deliveryMethod === "pickup";
+    subject = pickup ? `[TWO&ART] 제작 완료 · 방문 수령 안내 ${order.orderNumber}` : `[TWO&ART] 출고 안내 ${order.orderNumber}`;
+    lines.push(pickup ? "주문하신 제품의 제작이 끝났습니다. 방문하셔서 수령해 주세요." : "주문하신 제품을 발송했습니다.", "", `주문 번호: ${order.orderNumber}`, ...items.map((t) => `작업: ${t}`));
+    if (pickup) {
+      const contact = await loadSiteSettings();
+      if (contact.address) lines.push(`수령 장소: ${contact.address}`);
+      if (contact.businessHours) lines.push(`수령 가능 시간: ${contact.businessHours}`);
+    } else {
+      lines.push(`배송지: ${formatAddress(order)}`, `받는 분: ${order.recipientName ?? "-"}`);
+      if (order.trackingNumber) lines.push("", `택배사: ${COURIER.name}`, `송장번호: ${order.trackingNumber}`, `배송 조회: ${COURIER.trackingUrl(order.trackingNumber)}`);
+      else lines.push("", "송장번호는 확인되는 대로 안내해 드리겠습니다.");
+    }
+    lines.push("", "이용해 주셔서 감사합니다. 받아 보신 뒤 문제가 있으면 바로 알려 주세요.");
   } else {
     subject = `[TWO&ART] 입금 확인 ${order.orderNumber}`;
     lines.push(
@@ -357,7 +394,7 @@ export async function sendOrderEmail(actor: Actor, id: string, kind: "confirmed"
     action: "order.email",
     targetType: "order",
     targetId: id,
-    summary: `${order.orderNumber}: ${kind === "confirmed" ? "입금 안내" : "입금 확인"} 메일 발송 → ${to}`,
+    summary: `${order.orderNumber}: ${ORDER_EMAIL_LABELS[kind]} 메일 발송 → ${to}`,
   });
   return { to };
 }

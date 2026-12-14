@@ -125,11 +125,11 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
               totalAmount={o.totalAmount}
               value={o}
               recipient={orderRecipient(o)}
-              cancelled={o.orderStatus === "cancelled"}
+              orderStatus={o.orderStatus}
             />
           </Panel>
           <Panel title="진행 상태 변경">
-            <OrderStatusForm id={o.id} status={o.orderStatus} />
+            <OrderStatusForm key={o.orderStatus} id={o.id} status={o.orderStatus} recipient={orderRecipient(o)} pickup={o.deliveryMethod === "pickup"} trackingNumber={o.trackingNumber} />
           </Panel>
           <Panel title="납기 · 메모">
             <OrderInfoForm id={o.id} dueDate={o.dueDate} adminMemo={o.adminMemo} />
