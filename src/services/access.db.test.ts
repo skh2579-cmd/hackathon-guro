@@ -5,7 +5,7 @@ import { AuthorizationError, NotFoundError, type Actor } from "@/lib/auth/actor"
 import { getDb } from "@/lib/prisma";
 import { ValidationError } from "@/lib/validations/common";
 import { createQuote, getQuote, listAllQuotes, listMyQuotes, updateQuote, type QuoteInput } from "./quotes";
-import { convertQuoteToOrder, getOrder, isPaymentOverdue, listMyOrders, paymentDueDate, sendOrderEmail, submitMyPaymentInfo, submitMyShipping, updateOrderPayment, updateOrderShipping, updateOrderStatus } from "./orders";
+import { convertQuoteToOrder, getOrder, isPaymentOverdue, listMyOrders, paymentDueDate, sendOrderEmail, submitMyPaymentInfo, listShippingExport, SHIPPING_EXPORT_COLUMNS, submitMyShipping, updateOrderPayment, updateOrderShipping, updateOrderStatus } from "./orders";
 import { getDesign, listMyDesigns, saveDesign, type DesignInput } from "./designs";
 import { createInquiry, listAllInquiries, listMyInquiries } from "./inquiries";
 import { createPortfolio, loadPublicPortfolio } from "./portfolio";
@@ -393,6 +393,18 @@ describe.skipIf(skip)("DB 서비스 · 권한", () => {
       // 이미 진행 중인 주문은 다시 입금 확인해도 상태를 건드리지 않음
       await updateOrderPayment(admin, order.id, { paymentStatus: "pending", receiptType: "none", receiptIssued: false });
       expect((await updateOrderPayment(admin, order.id, { paymentStatus: "paid", receiptType: "none", receiptIssued: false })).advanced).toBe(false);
+
+      // 택배 접수 엑셀: 배송지 있는 택배 주문만 행으로, 배송지 없는 주문은 따로 알림 (관리자만)
+      await expect(listShippingExport(bob)).rejects.toBeInstanceOf(AuthorizationError);
+      const exported = await listShippingExport(admin);
+      const [aliceOrder] = await listMyOrders(alice); // 배송지 없이 진행 중인 주문
+      expect(exported.missing).toContain(aliceOrder.orderNumber);
+      const row = exported.rows.find((r) => r[0] === order.orderNumber);
+      // 상세주소는 위에서 관리자가 저장한 B201호, 마지막 칸은 업체명(없으면 담당자명)
+      const bobCustomer = await getDb().customer.findUniqueOrThrow({ where: { id: order.customerId } });
+      expect(row).toEqual([order.orderNumber, "김수령", "010-2222-3333", "010-2222-3333", "02719", "서울 성북구 정릉로 307", "B201호", "반팔 티셔츠 30장", "1", "선불", "경비실", bobCustomer.companyName ?? bobCustomer.contactName]);
+      expect(row).toHaveLength(SHIPPING_EXPORT_COLUMNS.length);
+      expect((await listShippingExport(admin, { status: "printing" })).rows).toHaveLength(0);
 
       // 출고 안내 메일은 출고 완료 주문만
       await expect(sendOrderEmail(admin, order.id, "shipped")).rejects.toThrow("출고 완료된 주문만");

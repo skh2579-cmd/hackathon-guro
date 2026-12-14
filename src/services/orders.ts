@@ -457,3 +457,56 @@ export function shippingLines(o: Parameters<typeof hasShippingAddress>[0] & { po
   if (!hasShippingAddress(o)) return ["받는 방법: 택배 — 배송지를 아직 받지 못했습니다. 받는 분 이름·연락처·주소를 알려 주세요."];
   return [`받는 방법: 택배`, `배송지: ${formatAddress(o)}`, `받는 분: ${o.recipientName} · ${o.recipientPhone}`, ...(o.deliveryMemo ? [`배송 메모: ${o.deliveryMemo}`] : [])];
 }
+
+// ---- 택배 접수용 엑셀 (로젠택배 일괄 접수) ----
+
+/** 엑셀 열 — 로젠택배 프로그램의 '엑셀 일괄 접수'에서 열을 맞춰 불러온다 */
+export const SHIPPING_EXPORT_COLUMNS = [
+  { header: "주문번호", width: 12 },
+  { header: "받는 분", width: 12 },
+  { header: "전화번호", width: 15 },
+  { header: "휴대폰", width: 15 },
+  { header: "우편번호", width: 9 },
+  { header: "주소", width: 45 },
+  { header: "상세주소", width: 25 },
+  { header: "품목", width: 24 },
+  { header: "수량(박스)", width: 9 },
+  { header: "운임구분", width: 9 },
+  { header: "배송메모", width: 25 },
+  { header: "업체명", width: 16 },
+] as const;
+
+/**
+ * 택배 접수 대상 주문 (관리자).
+ * - 택배 주문만, 출고·취소 제외 (status 를 고르면 그 상태만)
+ * - 배송지가 다 채워진 주문은 rows, 아직 없는 주문은 missing 으로 따로 알려준다
+ */
+export async function listShippingExport(actor: Actor, opts: { status?: OrderStatus; payment?: PaymentFilter } = {}) {
+  requireAdmin(actor);
+  const orders = await getDb().order.findMany({
+    where: {
+      deliveryMethod: "parcel",
+      orderStatus: opts.status ?? { notIn: ["shipped", "cancelled"] },
+      ...paymentWhere(opts.payment),
+    },
+    orderBy: { createdAt: "asc" },
+    include: { customer: { select: { companyName: true, contactName: true } }, items: { select: { clothingType: true, quantity: true } } },
+  });
+  const ready = orders.filter((o) => hasShippingAddress(o));
+  const missing = orders.filter((o) => !hasShippingAddress(o)).map((o) => o.orderNumber);
+  const rows = ready.map((o) => [
+    o.orderNumber,
+    o.recipientName ?? "",
+    o.recipientPhone ?? "",
+    o.recipientPhone ?? "",
+    o.postalCode ?? "",
+    o.address ?? "",
+    o.addressDetail ?? "",
+    o.items.map((i) => `${i.clothingType} ${i.quantity.toLocaleString("ko-KR")}장`).join(", ") || "의류",
+    "1",
+    "선불",
+    o.deliveryMemo ?? "",
+    o.customer.companyName ?? o.customer.contactName,
+  ]);
+  return { rows, missing, orderIds: ready.map((o) => o.id) };
+}
