@@ -44,6 +44,7 @@ async function QuoteFormSection({ searchParams }: { searchParams: Promise<{ desi
       initialDesignId={typeof design === "string" ? design : ""}
       uploadsEnabled={isStorageAvailable()}
       kakaoUrl={settings.kakaoChannelUrl}
+      pickupAddress={settings.address}
     />
   );
 }

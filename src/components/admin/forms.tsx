@@ -13,12 +13,14 @@ import {
   adminUpdateInquiry,
   adminUpdateOrder,
   adminUpdateOrderPayment,
+  adminUpdateOrderShipping,
   adminUpdateOrderStatus,
   adminSendPaymentGuide,
   adminUpdateQuote,
   adminUpdateSettings,
 } from "@/app/actions/admin";
 import { Field, FormMessage, Select, TextArea, TextInput } from "@/components/common/form";
+import { ShippingFields, type ShippingValue } from "@/components/common/ShippingFields";
 import type { ContactInfo } from "@/constants/contact";
 import { SHIRT_COLORS } from "@/constants/design-studio";
 import { INQUIRY_STATUS_LABELS, ORDER_STATUS_LABELS, PAYMENT_STATUS_LABELS, QUOTE_STATUS_LABELS, RECEIPT_TYPE_LABELS } from "@/constants/statuses";
@@ -289,6 +291,34 @@ export function OrderInfoForm({ id, dueDate, adminMemo }: { id: string; dueDate:
       <Field label="관리자 메모" htmlFor="oi-memo">
         <TextArea id="oi-memo" value={form.adminMemo} onChange={(e) => setForm({ ...form, adminMemo: e.target.value })} maxLength={5000} />
       </Field>
+      {msg && <FormMessage type={msg.type}>{msg.text}</FormMessage>}
+      <div>
+        <Btn pending={pending}>저장</Btn>
+      </div>
+    </form>
+  );
+}
+
+// ───────── 받는 방법 · 배송지 ─────────
+
+export function OrderShippingForm({ id, value, trackingNumber, pickupAddress }: { id: string; value: ShippingValue; trackingNumber: string | null; pickupAddress: string | null }) {
+  const [shipping, setShipping] = useState(value);
+  const [tracking, setTracking] = useState(trackingNumber ?? "");
+  const { pending, msg, run } = useAction();
+  return (
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void run(() => adminUpdateOrderShipping(id, { ...shipping, trackingNumber: tracking }), "저장했습니다.");
+      }}
+    >
+      <ShippingFields idPrefix="os-ship" value={shipping} onChange={setShipping} pickupAddress={pickupAddress} />
+      {shipping.deliveryMethod === "parcel" && (
+        <Field label="송장번호" htmlFor="os-tracking" hint="입력하면 고객 마이페이지에 배송 조회 링크가 보입니다.">
+          <TextInput id="os-tracking" inputMode="numeric" value={tracking} onChange={(e) => setTracking(e.target.value)} maxLength={50} />
+        </Field>
+      )}
       {msg && <FormMessage type={msg.type}>{msg.text}</FormMessage>}
       <div>
         <Btn pending={pending}>저장</Btn>

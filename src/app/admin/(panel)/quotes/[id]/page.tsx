@@ -5,6 +5,7 @@ import { DesignPreviews } from "@/components/admin/DesignPreviews";
 import { OrderStatusBadge, QuoteStatusBadge } from "@/components/admin/status";
 import { AdminSkeleton, AdminTitle, Detail, Panel, RowLink } from "@/components/admin/ui";
 import { PRINT_SIDE_LABELS } from "@/constants/statuses";
+import { formatAddress } from "@/lib/validations/shipping";
 import { requireAdminPage } from "@/lib/auth/guard";
 import { formatBytes, formatDateTime, formatDay } from "@/lib/utils/format";
 import { listActivity } from "@/services/activity";
@@ -33,6 +34,14 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
                 ["인쇄 면", PRINT_SIDE_LABELS[q.printSide]],
                 ["인쇄 크기", q.printSize ?? "-"],
                 ["희망 납기", formatDay(q.desiredDueDate)],
+                [
+                  "받는 방법",
+                  q.deliveryMethod === "pickup"
+                    ? "방문 수령"
+                    : q.address
+                      ? `택배 · ${q.recipientName ?? "-"} · ${q.recipientPhone ?? "-"} · ${formatAddress(q)}${q.deliveryMemo ? ` · 메모: ${q.deliveryMemo}` : ""}`
+                      : "택배 (배송지 미입력 — 주문 후 받기)",
+                ],
                 ["요청사항", <span key="c" className="whitespace-pre-line">{q.requestContent ?? "-"}</span>],
                 ["개인정보 동의", formatDateTime(q.privacyConsentAt)],
               ]}

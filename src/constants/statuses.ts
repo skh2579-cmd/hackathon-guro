@@ -1,5 +1,5 @@
 // 상태값 한글 표시 (spec §7.4, §9.6, §9.7). 값 자체는 DB enum (prisma/schema.prisma) 과 일치해야 한다.
-import type { DesignStatus, InquiryStatus, OrderStatus, PaymentMethod, PaymentStatus, PrintSideOption, QuoteStatus, ReceiptType } from "@/generated/prisma/enums";
+import type { DeliveryMethod, DesignStatus, InquiryStatus, OrderStatus, PaymentMethod, PaymentStatus, PrintSideOption, QuoteStatus, ReceiptType } from "@/generated/prisma/enums";
 
 export const QUOTE_STATUS_LABELS: Record<QuoteStatus, string> = {
   received: "접수",
@@ -75,3 +75,8 @@ export const RECEIPT_TYPE_LABELS: Record<ReceiptType, string> = {
 
 /** 무통장 입금 기한 (이용안내: 7일 이내 입금) */
 export const PAYMENT_DUE_DAYS = 7;
+
+export const DELIVERY_METHOD_LABELS: Record<DeliveryMethod, string> = {
+  parcel: "택배",
+  pickup: "방문 수령",
+};

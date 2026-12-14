@@ -1,6 +1,6 @@
 import "server-only";
 import { BANK_ACCOUNT } from "@/constants/business";
-import { ORDER_STATUS_LABELS, PAYMENT_DUE_DAYS, PAYMENT_STATUS_LABELS, PRINT_SIDE_LABELS, RECEIPT_TYPE_LABELS } from "@/constants/statuses";
+import { DELIVERY_METHOD_LABELS, ORDER_STATUS_LABELS, PAYMENT_DUE_DAYS, PAYMENT_STATUS_LABELS, PRINT_SIDE_LABELS, RECEIPT_TYPE_LABELS } from "@/constants/statuses";
 import type { Prisma } from "@/generated/prisma/client";
 import { pageArgs, paged } from "@/lib/utils/pagination";
 import { logActivity } from "./activity";
@@ -10,7 +10,9 @@ import { getDb } from "@/lib/prisma";
 import { optionalAmount, optionalText, requireOneOf, ValidationError } from "@/lib/validations/common";
 import { nextNumber } from "./sequences";
 import { customerEmail, sendCustomerMail } from "./customer-mail";
+import { loadSiteSettings } from "./settings";
 import { siteUrl } from "@/lib/site-url";
+import { formatAddress, hasShippingAddress, parseShipping, type ShippingInput } from "@/lib/validations/shipping";
 import { formatDay, formatKRW } from "@/lib/utils/format";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -44,6 +46,14 @@ export async function convertQuoteToOrder(
         totalAmount,
         dueDate: input.dueDate ?? quote.desiredDueDate,
         confirmedAt: now,
+        // 견적 때 받은 받는 방법·배송지를 그대로 (주문에서 고객·관리자가 보완)
+        deliveryMethod: quote.deliveryMethod,
+        recipientName: quote.recipientName,
+        recipientPhone: quote.recipientPhone,
+        postalCode: quote.postalCode,
+        address: quote.address,
+        addressDetail: quote.addressDetail,
+        deliveryMemo: quote.deliveryMemo,
         items: {
           create: {
             clothingType: quote.clothingType,
@@ -317,14 +327,16 @@ export async function sendOrderEmail(actor: Actor, id: string, kind: "confirmed"
       `납기 예정일: ${formatDay(order.dueDate)}`,
       `결제 금액: ${formatKRW(order.totalAmount)}`,
       "",
+      ...shippingLines(order, (await loadSiteSettings()).address),
+      "",
       "[입금 계좌]",
       `${BANK_ACCOUNT.bank} ${BANK_ACCOUNT.number} (예금주 ${BANK_ACCOUNT.holder})`,
       `입금 기한: ${formatDay(paymentDueDate(order))}까지 (기한 내 입금되지 않으면 주문이 취소될 수 있습니다)`,
       BANK_ACCOUNT.note,
       "",
       member
-        ? `입금자명이나 세금계산서·현금영수증이 필요하시면 마이페이지 → 주문 내역에서 알려 주세요: ${siteUrl()}/mypage/orders`
-        : "입금자명이 다르거나 세금계산서·현금영수증이 필요하시면 이 메일에 회신으로 알려 주세요. (세금계산서: 사업자등록번호·이메일)",
+        ? `배송지, 입금자명, 세금계산서·현금영수증 요청은 마이페이지 → 주문 내역에서 입력·수정하실 수 있습니다: ${siteUrl()}/mypage/orders`
+        : "배송지가 바뀌었거나, 입금자명이 다르거나, 세금계산서·현금영수증이 필요하시면 이 메일에 회신으로 알려 주세요. (세금계산서: 사업자등록번호·이메일)",
     );
   } else {
     subject = `[TWO&ART] 입금 확인 ${order.orderNumber}`;
@@ -353,4 +365,58 @@ export async function sendOrderEmail(actor: Actor, id: string, kind: "confirmed"
 /** 주문 안내 메일을 받을 고객 주소 (관리자 화면 표시용) */
 export function orderRecipient(order: { customer: { email: string; user?: { email: string } | null } }): string | null {
   return customerEmail(order.customer.email, order.customer.user?.email);
+}
+
+// ---- 받는 방법 · 배송지 ----
+
+/** 출고·취소 전까지만 고객이 배송지를 바꿀 수 있다 */
+const SHIPPING_LOCKED: OrderStatus[] = ["shipped", "cancelled"];
+
+/** 배송지 저장 (관리자). 송장번호 포함 */
+export async function updateOrderShipping(actor: Actor, id: string, input: ShippingInput & { trackingNumber?: string | null }) {
+  requireAdmin(actor);
+  const data = { ...parseShipping(input, { complete: true }), trackingNumber: input.deliveryMethod === "pickup" ? null : optionalText(input.trackingNumber, 50) };
+  return getDb().$transaction(async (tx) => {
+    const current = await tx.order.findUnique({ where: { id } });
+    if (!current) throw new NotFoundError();
+    const updated = await tx.order.update({ where: { id }, data });
+    const changes: string[] = [];
+    if (data.deliveryMethod !== current.deliveryMethod) changes.push(`받는 방법 ${DELIVERY_METHOD_LABELS[data.deliveryMethod]}`);
+    if (formatAddress(data) !== formatAddress(current) || data.recipientName !== current.recipientName || data.recipientPhone !== current.recipientPhone) changes.push("배송지 수정");
+    if (data.deliveryMemo !== current.deliveryMemo) changes.push("배송 메모 수정");
+    if (data.trackingNumber !== current.trackingNumber) changes.push(`송장번호 ${data.trackingNumber ?? "삭제"}`);
+    if (changes.length) {
+      await logActivity(tx, actor, { action: "order.shipping", targetType: "order", targetId: id, summary: `${current.orderNumber}: ${changes.join(", ")}` });
+    }
+    return updated;
+  });
+}
+
+/** 고객이 배송지 입력·수정 (본인 주문, 출고·취소 전) */
+export async function submitMyShipping(actor: Actor, id: string, input: ShippingInput) {
+  const user = requireUser(actor);
+  const order = await getDb().order.findFirst({ where: { id, customer: { userId: user.userId } } });
+  if (!order) throw new NotFoundError();
+  if (SHIPPING_LOCKED.includes(order.orderStatus)) throw new ValidationError("출고되었거나 취소된 주문은 배송지를 바꿀 수 없습니다. 고객센터로 문의해 주세요.");
+  const data = parseShipping(input, { complete: true });
+  return getDb().$transaction(async (tx) => {
+    const updated = await tx.order.update({ where: { id }, data });
+    await logActivity(tx, actor, {
+      action: "order.shipping_info",
+      targetType: "order",
+      targetId: id,
+      summary: `${order.orderNumber}: 고객이 ${data.deliveryMethod === "pickup" ? "방문 수령으로 변경" : "배송지 입력"}`,
+    });
+    return updated;
+  });
+}
+
+/** 고객이 배송지를 바꿀 수 있는 주문인지 */
+export const canEditShipping = (order: { orderStatus: OrderStatus }) => !SHIPPING_LOCKED.includes(order.orderStatus);
+
+/** 메일용 받는 방법·배송지 문장 */
+export function shippingLines(o: Parameters<typeof hasShippingAddress>[0] & { postalCode: string | null; addressDetail: string | null; deliveryMemo: string | null }, pickupAddress: string | null): string[] {
+  if (o.deliveryMethod === "pickup") return [`받는 방법: 방문 수령${pickupAddress ? ` (${pickupAddress})` : ""}`];
+  if (!hasShippingAddress(o)) return ["받는 방법: 택배 — 배송지를 아직 받지 못했습니다. 받는 분 이름·연락처·주소를 알려 주세요."];
+  return [`받는 방법: 택배`, `배송지: ${formatAddress(o)}`, `받는 분: ${o.recipientName} · ${o.recipientPhone}`, ...(o.deliveryMemo ? [`배송 메모: ${o.deliveryMemo}`] : [])];
 }

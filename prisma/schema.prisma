@@ -50,6 +50,12 @@ enum OrderStatus {
   cancelled
 }
 
+/// 받는 방법 — 택배 또는 방문 수령
+enum DeliveryMethod {
+  parcel
+  pickup
+}
+
 /// 결제 상태 — 무통장 입금은 관리자가 입금 확인, 카드 결제(2단계)는 승인 시 자동
 enum PaymentStatus {
   pending
@@ -240,6 +246,14 @@ model QuoteRequest {
   adminMemo        String?         @map("admin_memo")
   /// 고객 안내 메시지 — 고객 마이페이지·견적 메일에 표시 (상담 메모와 달리 고객에게 공개)
   customerNote     String?         @map("customer_note")
+  /// 받는 방법·배송지 (2026-12-14) — 견적 때 선택 입력, 주문 전환 시 주문으로 복사
+  deliveryMethod   DeliveryMethod  @default(parcel) @map("delivery_method")
+  recipientName    String?         @map("recipient_name")
+  recipientPhone   String?         @map("recipient_phone")
+  postalCode       String?         @map("postal_code")
+  address          String?
+  addressDetail    String?         @map("address_detail")
+  deliveryMemo     String?         @map("delivery_memo")
   /// spec §7.2 / §11.5 개인정보 수집 동의 시각
   privacyConsentAt DateTime        @map("privacy_consent_at")
   createdAt        DateTime        @default(now()) @map("created_at")
@@ -256,32 +270,42 @@ model QuoteRequest {
 
 /// spec §10.5 확정 주문 — 견적 승인만으로 자동 생성되지 않음 (§7.5)
 model Order {
-  id              String        @id @default(uuid())
-  orderNumber     String        @unique @map("order_number")
-  customerId      String        @map("customer_id")
-  customer        Customer      @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  quoteId         String?       @unique @map("quote_id")
-  quote           QuoteRequest? @relation(fields: [quoteId], references: [id], onDelete: SetNull)
-  orderStatus     OrderStatus   @default(confirmed) @map("order_status")
-  totalQuantity   Int           @map("total_quantity")
-  totalAmount     Int           @map("total_amount")
-  dueDate         DateTime?     @map("due_date") @db.Date
-  adminMemo       String?       @map("admin_memo")
+  id              String         @id @default(uuid())
+  orderNumber     String         @unique @map("order_number")
+  customerId      String         @map("customer_id")
+  customer        Customer       @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  quoteId         String?        @unique @map("quote_id")
+  quote           QuoteRequest?  @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  orderStatus     OrderStatus    @default(confirmed) @map("order_status")
+  totalQuantity   Int            @map("total_quantity")
+  totalAmount     Int            @map("total_amount")
+  dueDate         DateTime?      @map("due_date") @db.Date
+  adminMemo       String?        @map("admin_memo")
   /// 결제 (무통장 입금 관리, 2026-12-14)
-  paymentStatus   PaymentStatus @default(pending) @map("payment_status")
-  paymentMethod   PaymentMethod @default(bank_transfer) @map("payment_method")
-  paidAmount      Int?          @map("paid_amount")
-  paidAt          DateTime?     @map("paid_at")
+  paymentStatus   PaymentStatus  @default(pending) @map("payment_status")
+  paymentMethod   PaymentMethod  @default(bank_transfer) @map("payment_method")
+  paidAmount      Int?           @map("paid_amount")
+  paidAt          DateTime?      @map("paid_at")
   /// 고객이 알려준(또는 관리자가 기록한) 입금자명
-  depositorName   String?       @map("depositor_name")
-  receiptType     ReceiptType   @default(none) @map("receipt_type")
+  depositorName   String?        @map("depositor_name")
+  receiptType     ReceiptType    @default(none) @map("receipt_type")
   /// 증빙 발행 정보 — 세금계산서: 사업자등록번호·이메일 / 현금영수증: 휴대폰·사업자번호
-  receiptInfo     String?       @map("receipt_info")
-  receiptIssuedAt DateTime?     @map("receipt_issued_at")
-  confirmedAt     DateTime?     @map("confirmed_at")
-  completedAt     DateTime?     @map("completed_at")
-  createdAt       DateTime      @default(now()) @map("created_at")
-  updatedAt       DateTime      @updatedAt @map("updated_at")
+  receiptInfo     String?        @map("receipt_info")
+  receiptIssuedAt DateTime?      @map("receipt_issued_at")
+  /// 받는 방법·배송지 (2026-12-14) — 견적 때 선택 입력, 주문 전환 시 주문으로 복사
+  deliveryMethod  DeliveryMethod @default(parcel) @map("delivery_method")
+  recipientName   String?        @map("recipient_name")
+  recipientPhone  String?        @map("recipient_phone")
+  postalCode      String?        @map("postal_code")
+  address         String?
+  addressDetail   String?        @map("address_detail")
+  deliveryMemo    String?        @map("delivery_memo")
+  /// 택배 송장번호
+  trackingNumber  String?        @map("tracking_number")
+  confirmedAt     DateTime?      @map("confirmed_at")
+  completedAt     DateTime?      @map("completed_at")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
 
   items      OrderItem[]
   statusLogs OrderStatusLog[]

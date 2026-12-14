@@ -2,19 +2,22 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { EmptyState, Info, ListSkeleton, MypageTitle, StatusBadge } from "@/components/mypage/ui";
 import { PaymentInfoForm } from "@/components/mypage/PaymentInfoForm";
-import { BANK_ACCOUNT } from "@/constants/business";
+import { ShippingInfoForm } from "@/components/mypage/ShippingInfoForm";
+import { formatAddress, hasShippingAddress, toShippingValue } from "@/lib/validations/shipping";
+import { getSiteSettings } from "@/services/cached";
+import { BANK_ACCOUNT, COURIER } from "@/constants/business";
 import { ORDER_STATUS_LABELS, PAYMENT_STATUS_LABELS, PRINT_SIDE_LABELS, RECEIPT_TYPE_LABELS } from "@/constants/statuses";
 import { requireLogin } from "@/lib/auth/guard";
 import { getStorage } from "@/lib/storage";
 import { formatDate, formatDay, formatKRW } from "@/lib/utils/format";
-import { isPaymentOverdue, listMyOrders, paymentDueDate } from "@/services/orders";
+import { canEditShipping, isPaymentOverdue, listMyOrders, paymentDueDate } from "@/services/orders";
 import { getDb } from "@/lib/prisma";
 
 export const metadata: Metadata = { title: "주문 내역" };
 
 async function Content() {
   const actor = await requireLogin("/mypage/orders");
-  const orders = await listMyOrders(actor); // 본인 고객 레코드의 주문만 (spec §8.3)
+  const [orders, settings] = await Promise.all([listMyOrders(actor), getSiteSettings()]); // 본인 고객 레코드의 주문만 (spec §8.3)
   if (orders.length === 0) return <EmptyState text="주문 내역이 없습니다. 견적이 확정되면 이곳에 주문이 표시됩니다." />;
 
   // 디자인 미리보기 (본인 디자인만, 서명 URL)
@@ -67,6 +70,34 @@ async function Content() {
               </Info>
             )}
           </dl>
+          <div className="mt-4 flex flex-col gap-3 border-t border-primary/10 pt-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <p className="text-xs text-sub">받는 방법</p>
+              {o.trackingNumber && (
+                <a href={COURIER.trackingUrl(o.trackingNumber)} target="_blank" rel="noreferrer" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+                  배송 조회 ({COURIER.name} {o.trackingNumber}) ↗
+                </a>
+              )}
+            </div>
+            {o.deliveryMethod === "pickup" ? (
+              <p className="text-sm text-primary">방문 수령{settings.address ? ` · ${settings.address}` : ""}</p>
+            ) : hasShippingAddress(o) ? (
+              <p className="text-sm text-primary">
+                택배 · {o.recipientName} · {o.recipientPhone}
+                <span className="block text-sub">{formatAddress(o)}</span>
+              </p>
+            ) : (
+              <p className="text-sm text-red-700">배송지가 아직 없습니다. 아래에서 입력해 주세요.</p>
+            )}
+            {canEditShipping(o) && (
+              <details className="rounded-[1.25rem] bg-background p-5" open={o.deliveryMethod === "parcel" && !hasShippingAddress(o)}>
+                <summary className="cursor-pointer text-sm font-semibold text-primary">{hasShippingAddress(o) ? "배송지 변경" : "배송지 입력"}</summary>
+                <div className="mt-4">
+                  <ShippingInfoForm orderId={o.id} initial={toShippingValue(o)} pickupAddress={settings.address} />
+                </div>
+              </details>
+            )}
+          </div>
           {o.paymentStatus === "pending" && o.orderStatus !== "cancelled" && (
             <div className="mt-4 flex flex-col gap-4 rounded-[1.25rem] bg-background p-5">
               <div className="flex flex-col gap-1.5 text-sm">

@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { DesignPreviews } from "@/components/admin/DesignPreviews";
-import { OrderInfoForm, OrderPaymentForm, OrderStatusForm } from "@/components/admin/forms";
+import { OrderInfoForm, OrderPaymentForm, OrderShippingForm, OrderStatusForm } from "@/components/admin/forms";
+import { COURIER } from "@/constants/business";
+import { formatAddress, hasShippingAddress, toShippingValue } from "@/lib/validations/shipping";
+import { getSiteSettings } from "@/services/cached";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/components/admin/status";
 import { AdminSkeleton, AdminTitle, Detail, Panel, RowLink } from "@/components/admin/ui";
 import { SHIRT_COLORS } from "@/constants/design-studio";
-import { ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, PRINT_SIDE_LABELS, RECEIPT_TYPE_LABELS } from "@/constants/statuses";
+import { DELIVERY_METHOD_LABELS, ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, PRINT_SIDE_LABELS, RECEIPT_TYPE_LABELS } from "@/constants/statuses";
 import { requireAdminPage } from "@/lib/auth/guard";
 import { formatDateTime, formatDay, formatKRW } from "@/lib/utils/format";
 import { getOrderForAdmin, isPaymentOverdue, orderRecipient, paymentDueDate } from "@/services/orders";
@@ -15,7 +18,7 @@ export const metadata: Metadata = { title: "주문 상세" };
 async function Content({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const actor = await requireAdminPage(`/admin/orders/${id}`);
-  const o = await getOrderForAdmin(actor, id);
+  const [o, settings] = await Promise.all([getOrderForAdmin(actor, id), getSiteSettings()]);
   return (
     <>
       <AdminTitle title={o.orderNumber} back={{ href: "/admin/orders", label: "주문 목록" }} description={<span className="flex items-center gap-2">주문 확정 {o.confirmedAt ? formatDateTime(o.confirmedAt) : "-"} <OrderStatusBadge status={o.orderStatus} /></span>} />
@@ -42,6 +45,32 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
                 ],
                 ["증빙", o.receiptType === "none" ? "-" : `${RECEIPT_TYPE_LABELS[o.receiptType]} · ${o.receiptInfo ?? ""} · ${o.receiptIssuedAt ? `발행 완료 ${formatDay(o.receiptIssuedAt)}` : "발행 전"}`],
                 ["납기일", formatDay(o.dueDate)],
+                [
+                  "받는 방법",
+                  o.deliveryMethod === "pickup" ? (
+                    "방문 수령"
+                  ) : hasShippingAddress(o) ? (
+                    <span key="s" className="flex flex-col">
+                      <span>
+                        {DELIVERY_METHOD_LABELS[o.deliveryMethod]} · {o.recipientName} · {o.recipientPhone}
+                      </span>
+                      <span className="text-sub">{formatAddress(o)}</span>
+                      {o.deliveryMemo && <span className="text-sub">메모: {o.deliveryMemo}</span>}
+                    </span>
+                  ) : (
+                    <span key="s" className="text-red-700">택배 · 배송지 미입력</span>
+                  ),
+                ],
+                [
+                  "송장번호",
+                  o.trackingNumber ? (
+                    <a key="t" href={COURIER.trackingUrl(o.trackingNumber)} target="_blank" rel="noreferrer" className="underline-offset-4 hover:underline">
+                      {COURIER.name} {o.trackingNumber} ↗
+                    </a>
+                  ) : (
+                    "-"
+                  ),
+                ],
                 ["출고 완료일", o.completedAt ? formatDateTime(o.completedAt) : "-"],
               ]}
             />
@@ -80,6 +109,15 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
           </Panel>
         </div>
         <div className="flex flex-col gap-6">
+          <Panel title="받는 방법 · 배송지">
+            <OrderShippingForm
+              key={`${o.updatedAt.getTime()}`}
+              id={o.id}
+              value={toShippingValue(o)}
+              trackingNumber={o.trackingNumber}
+              pickupAddress={settings.address}
+            />
+          </Panel>
           <Panel title="결제 · 증빙">
             <OrderPaymentForm
               key={`${o.paymentStatus}-${o.paidAmount ?? ""}-${o.receiptType}-${o.depositorName ?? ""}-${o.receiptIssuedAt ? 1 : 0}`}

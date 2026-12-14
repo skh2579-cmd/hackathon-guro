@@ -8,6 +8,7 @@ import { requireAdminPage } from "@/lib/auth/guard";
 import { formatDate, formatDay, formatKRW } from "@/lib/utils/format";
 import { parsePage } from "@/lib/utils/pagination";
 import { isPaymentOverdue, listAllOrders, type PaymentFilter } from "@/services/orders";
+import { hasShippingAddress } from "@/lib/validations/shipping";
 
 export const metadata: Metadata = { title: "주문 관리" };
 const BASE = "/admin/orders";
@@ -37,7 +38,10 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
             <Td className="whitespace-nowrap">{formatKRW(o.totalAmount)}</Td>
             <Td className="whitespace-nowrap"><PaymentStatusBadge status={o.paymentStatus} overdue={isPaymentOverdue(o)} /></Td>
             <Td className="whitespace-nowrap">{formatDay(o.dueDate)}</Td>
-            <Td><OrderStatusBadge status={o.orderStatus} /></Td>
+            <Td>
+              <OrderStatusBadge status={o.orderStatus} />
+              {!hasShippingAddress(o) && o.orderStatus !== "cancelled" && <span className="mt-1 block whitespace-nowrap text-xs text-red-700">배송지 없음</span>}
+            </Td>
           </tr>
         ))}
       </Table>

@@ -12,7 +12,8 @@ import { cleanupOrphanAssets, getAssetUrl } from "@/services/assets";
 import { linkCustomerToUser, updateCustomer } from "@/services/customers";
 import { approveDesign } from "@/services/designs";
 import { updateInquiry } from "@/services/inquiries";
-import { convertQuoteToOrder, sendOrderEmail, updateOrder, updateOrderPayment, updateOrderStatus } from "@/services/orders";
+import { convertQuoteToOrder, sendOrderEmail, updateOrder, updateOrderPayment, updateOrderShipping, updateOrderStatus } from "@/services/orders";
+import type { ShippingInput } from "@/lib/validations/shipping";
 import {
   confirmPortfolioUpload,
   createPortfolio,
@@ -126,6 +127,16 @@ export async function adminUpdateOrderPayment(
     revalidatePath("/admin", "layout");
     revalidatePath("/mypage", "layout");
     return mail;
+  });
+}
+
+/** 받는 방법·배송지·송장번호 저장 */
+export async function adminUpdateOrderShipping(id: string, input: ShippingInput & { trackingNumber: string }): Promise<ActionResult> {
+  return runAction(async () => {
+    await updateOrderShipping(await admin(), id, input);
+    revalidatePath("/admin", "layout");
+    revalidatePath("/mypage", "layout");
+    return undefined;
   });
 }
 

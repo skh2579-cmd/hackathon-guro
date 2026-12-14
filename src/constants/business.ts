@@ -35,6 +35,8 @@ export const BANK_ACCOUNT = {
 export const COURIER = {
   name: "로젠택배",
   phone: "1588-9988",
+  /** 송장번호 배송 조회 주소 */
+  trackingUrl: (trackingNumber: string) => `https://www.ilogen.com/web/personal/trace/${encodeURIComponent(trackingNumber.replace(/[\s-]/g, ""))}`,
 } as const;
 
 /** 교환·반품 주소 */

@@ -5,7 +5,7 @@ import { AuthorizationError, NotFoundError, type Actor } from "@/lib/auth/actor"
 import { getDb } from "@/lib/prisma";
 import { ValidationError } from "@/lib/validations/common";
 import { createQuote, getQuote, listAllQuotes, listMyQuotes, updateQuote, type QuoteInput } from "./quotes";
-import { convertQuoteToOrder, getOrder, isPaymentOverdue, listMyOrders, paymentDueDate, sendOrderEmail, submitMyPaymentInfo, updateOrderPayment, updateOrderStatus } from "./orders";
+import { convertQuoteToOrder, getOrder, isPaymentOverdue, listMyOrders, paymentDueDate, sendOrderEmail, submitMyPaymentInfo, submitMyShipping, updateOrderPayment, updateOrderShipping, updateOrderStatus } from "./orders";
 import { getDesign, listMyDesigns, saveDesign, type DesignInput } from "./designs";
 import { createInquiry, listAllInquiries, listMyInquiries } from "./inquiries";
 import { createPortfolio, loadPublicPortfolio } from "./portfolio";
@@ -359,6 +359,42 @@ describe.skipIf(skip)("DB 서비스 · 권한", () => {
       expect(result.unlinked).toBeGreaterThanOrEqual(1);
       expect(await getDb().designAsset.findUnique({ where: { id: old.id } })).toBeNull();
       expect(await getDb().designAsset.findUnique({ where: { id: fresh.id } })).not.toBeNull();
+    });
+  });
+
+  describe("받는 방법 · 배송지", () => {
+    const address = { recipientName: "김수령", recipientPhone: "010-2222-3333", postalCode: "02719", address: "서울 성북구 정릉로 307", addressDetail: "B201호", deliveryMemo: "경비실" };
+
+    it("견적 때 입력한 배송지가 주문으로 넘어가고, 고객은 출고 전까지만 수정", async () => {
+      await expect(createQuote(bob, quoteInput({ contactName: "밥", shipping: { deliveryMethod: "parcel", postalCode: "123" } }))).rejects.toBeInstanceOf(ValidationError);
+      const quote = await createQuote(bob, quoteInput({ contactName: "밥", shipping: { deliveryMethod: "parcel", ...address } }));
+      expect(quote).toMatchObject({ deliveryMethod: "parcel", ...address });
+      await updateQuote(admin, quote.id, { status: "approved", quotedAmount: 50000 });
+      const order = await convertQuoteToOrder(admin, quote.id);
+      expect(order).toMatchObject({ deliveryMethod: "parcel", ...address, trackingNumber: null });
+
+      // 다른 고객은 수정 불가, 본인은 빈 주소로 저장 불가
+      await expect(submitMyShipping(alice, order.id, { deliveryMethod: "pickup" })).rejects.toBeInstanceOf(NotFoundError);
+      await expect(submitMyShipping(bob, order.id, { deliveryMethod: "parcel" })).rejects.toBeInstanceOf(ValidationError);
+      await submitMyShipping(bob, order.id, { deliveryMethod: "parcel", ...address, addressDetail: "B202호" });
+      expect((await getOrder(bob, order.id)).addressDetail).toBe("B202호");
+
+      // 관리자: 송장번호 (고객은 못 함)
+      await expect(updateOrderShipping(bob, order.id, { deliveryMethod: "parcel", ...address, trackingNumber: "1" })).rejects.toBeInstanceOf(AuthorizationError);
+      await updateOrderShipping(admin, order.id, { deliveryMethod: "parcel", ...address, trackingNumber: "123-4567-8901" });
+      expect((await getOrder(bob, order.id)).trackingNumber).toBe("123-4567-8901");
+
+      // 출고 후에는 고객 수정 불가
+      await updateOrderStatus(admin, order.id, "shipped");
+      await expect(submitMyShipping(bob, order.id, { deliveryMethod: "pickup" })).rejects.toBeInstanceOf(ValidationError);
+
+      // 방문 수령으로 바꾸면 주소·송장번호 정리
+      const pickup = await updateOrderShipping(admin, order.id, { deliveryMethod: "pickup", ...address, trackingNumber: "999" });
+      expect(pickup).toMatchObject({ deliveryMethod: "pickup", address: null, recipientName: null, trackingNumber: null, deliveryMemo: "경비실" });
+
+      const summaries = (await listActivity(admin, { targetType: "order", targetId: order.id })).map((l) => l.summary);
+      expect(summaries.some((s) => s.includes("고객이 배송지 입력"))).toBe(true);
+      expect(summaries.some((s) => s.includes("송장번호 123-4567-8901"))).toBe(true);
     });
   });
 });

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { submitQuote, type QuoteFormInput } from "@/app/actions/quote";
 import { Field, FormMessage, Honeypot, PrivacyConsent, Select, SubmitButton, TextArea, TextInput } from "@/components/common/form";
 import { KakaoLinkButton } from "@/components/common/KakaoButton";
+import { ShippingFields, type ShippingValue } from "@/components/common/ShippingFields";
 import { QUOTE_PRIVACY } from "@/constants/privacy";
 import { CLOTHING_TYPES, PRINT_SIDE_LABELS } from "@/constants/statuses";
 import { uploadFile, type UploadedAsset } from "@/lib/upload/client";
@@ -20,6 +21,8 @@ type Props = {
   initialDesignId: string;
   uploadsEnabled: boolean;
   kakaoUrl: string | null;
+  /** 방문 수령 장소 (회사 주소) */
+  pickupAddress: string | null;
 };
 
 const todayLocal = () => {
@@ -27,7 +30,7 @@ const todayLocal = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-export function QuoteForm({ loggedIn, prefill, designs, initialDesignId, uploadsEnabled, kakaoUrl }: Props) {
+export function QuoteForm({ loggedIn, prefill, designs, initialDesignId, uploadsEnabled, kakaoUrl, pickupAddress }: Props) {
   const [form, setForm] = useState({
     companyName: prefill?.companyName ?? "",
     contactName: prefill?.contactName ?? "",
@@ -41,6 +44,8 @@ export function QuoteForm({ loggedIn, prefill, designs, initialDesignId, uploads
     requestContent: "",
     designId: designs.some((d) => d.id === initialDesignId) ? initialDesignId : "",
   });
+  const [shipping, setShipping] = useState<ShippingValue>({ deliveryMethod: "parcel", recipientName: "", recipientPhone: "", postalCode: "", address: "", addressDetail: "", deliveryMemo: "" });
+  const [sameAsOrderer, setSameAsOrderer] = useState(true);
   const [attachments, setAttachments] = useState<UploadedAsset[]>([]);
   const [uploading, setUploading] = useState(0);
   const [consent, setConsent] = useState(false);
@@ -81,7 +86,10 @@ export function QuoteForm({ loggedIn, prefill, designs, initialDesignId, uploads
     if (!consent) return setError("개인정보 수집·이용에 동의해 주세요.");
     if (uploading > 0) return setError("파일 업로드가 끝날 때까지 기다려 주세요.");
     setPending(true);
-    const result = await submitQuote({ ...form, attachmentIds: attachments.map((a) => a.id), privacyConsent: consent, website });
+    // 받는 분이 담당자와 같으면 담당자 이름·연락처를 쓴다 (주소를 입력했을 때만)
+    const shippingInput =
+      shipping.deliveryMethod === "parcel" && sameAsOrderer && shipping.address ? { ...shipping, recipientName: form.contactName, recipientPhone: form.phone } : shipping;
+    const result = await submitQuote({ ...form, shipping: shippingInput, attachmentIds: attachments.map((a) => a.id), privacyConsent: consent, website });
     setPending(false);
     if (!result.ok) return setError(result.error);
     setDone(result.data.quoteNumber);
@@ -249,6 +257,11 @@ export function QuoteForm({ loggedIn, prefill, designs, initialDesignId, uploads
         ) : (
           <p className="rounded-2xl bg-secondary px-4 py-3 text-sm text-sub">디자인 파일은 견적 접수 후 이메일 또는 카카오톡으로 보내주세요.</p>
         )}
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-5">
+        <legend className="mb-5 text-lg font-semibold text-primary">받는 방법</legend>
+        <ShippingFields idPrefix="q-ship" value={shipping} onChange={setShipping} pickupAddress={pickupAddress} optional sameAsOrderer={{ checked: sameAsOrderer, onChange: setSameAsOrderer }} />
       </fieldset>
 
       <PrivacyConsent id="q-consent" notice={QUOTE_PRIVACY} checked={consent} onChange={setConsent} />

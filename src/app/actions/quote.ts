@@ -8,6 +8,7 @@ import { ValidationError } from "@/lib/validations/common";
 import { notifyAdmins } from "@/lib/mail";
 import { siteUrl } from "@/lib/site-url";
 import { createQuote } from "@/services/quotes";
+import { formatAddress, type ShippingInput } from "@/lib/validations/shipping";
 
 const PRINT_SIDE_LABELS: Record<PrintSideOption, string> = { front: "앞면", back: "뒷면", both: "양면" };
 
@@ -25,6 +26,8 @@ export type QuoteFormInput = {
   designId: string;
   attachmentIds: string[];
   privacyConsent: boolean;
+  /** 받는 방법·배송지 (선택) */
+  shipping: ShippingInput;
   /** 봇 차단용 숨은 입력 — 사람이면 비어 있음 */
   website: string;
 };
@@ -57,6 +60,7 @@ export async function submitQuote(input: QuoteFormInput): Promise<ActionResult<{
       designId: input.designId || null,
       attachmentIds: input.attachmentIds,
       privacyConsent: input.privacyConsent,
+      shipping: input.shipping,
     });
     // 관리자 알림 메일 (메일 설정이 있을 때만, 응답 후 발송)
     after(() =>
@@ -71,6 +75,7 @@ export async function submitQuote(input: QuoteFormInput): Promise<ActionResult<{
           `이메일: ${input.email.trim() || "-"}`,
           `의류: ${quote.clothingType} · ${quote.quantity}장 · ${PRINT_SIDE_LABELS[quote.printSide]}`,
           `첨부 파일: ${input.attachmentIds.length}개${quote.designId ? " · DESIGN STUDIO 디자인 연결" : ""}`,
+          `받는 방법: ${quote.deliveryMethod === "pickup" ? "방문 수령" : quote.address ? `택배 · ${formatAddress(quote)}` : "택배 (배송지 미입력)"}`,
           "",
           `관리자 화면: ${siteUrl()}/admin/quotes/${quote.id}`,
         ],

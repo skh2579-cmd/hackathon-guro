@@ -12,6 +12,7 @@ import { resolveCustomer, type ContactInput } from "./customers";
 import { MAX_QUOTE_ATTACHMENTS } from "@/lib/validations/upload-policy";
 import { nextNumber } from "./sequences";
 import { customerEmail, sendCustomerMail } from "./customer-mail";
+import { parseShipping, type ShippingInput } from "@/lib/validations/shipping";
 import { siteUrl } from "@/lib/site-url";
 import { formatDay, formatKRW } from "@/lib/utils/format";
 
@@ -31,6 +32,8 @@ export type QuoteInput = ContactInput & {
   attachmentIds?: string[];
   /** spec §7.2 개인정보 수집 동의 (필수) */
   privacyConsent: boolean;
+  /** 받는 방법·배송지 (선택 — 주문 확정 후 알려줘도 됨) */
+  shipping?: ShippingInput;
 };
 
 /** 견적 접수 — 회원·비회원 모두 가능 (spec §8.4, §11.2) */
@@ -43,6 +46,7 @@ export async function createQuote(actor: Actor, input: QuoteInput) {
     printSize: optionalText(input.printSize, 100),
     desiredDueDate: input.desiredDueDate ?? null,
     requestContent: optionalText(input.requestContent, 5000),
+    ...parseShipping(input.shipping ?? { deliveryMethod: "parcel" }, { complete: false }),
   };
 
   return getDb().$transaction(async (tx) => {
