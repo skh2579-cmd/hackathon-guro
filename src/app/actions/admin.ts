@@ -12,7 +12,9 @@ import { cleanupOrphanAssets, getAssetUrl } from "@/services/assets";
 import { linkCustomerToUser, updateCustomer } from "@/services/customers";
 import { approveDesign } from "@/services/designs";
 import { updateInquiry } from "@/services/inquiries";
-import { convertQuoteToOrder, sendOrderEmail, updateOrder, updateOrderPayment, updateOrderShipping, updateOrderStatus } from "@/services/orders";
+import { applyTrackingNumbers, convertQuoteToOrder, previewTrackingImport, sendOrderEmail, updateOrder, updateOrderPayment, updateOrderShipping, updateOrderStatus } from "@/services/orders";
+import { readSheet, SheetReadError } from "@/lib/sheet-read";
+import { TrackingFileError, type TrackingMatch } from "@/lib/tracking-match";
 import type { ShippingInput } from "@/lib/validations/shipping";
 import {
   confirmPortfolioUpload,
@@ -158,6 +160,47 @@ export async function adminUpdateOrder(id: string, input: { dueDate: string; adm
     await updateOrder(await admin(), id, { dueDate: parseDay(input.dueDate), adminMemo: input.adminMemo });
     revalidatePath("/admin", "layout");
     return undefined;
+  });
+}
+
+// ---- 송장번호 일괄 입력 ----
+
+// Server Action 요청 크기 기본 한도(1MB) 안 — 송장 결과 파일은 보통 수십 KB
+const MAX_SHEET_BYTES = 950 * 1024;
+
+/** 택배사 결과 파일 → 주문 연결 미리보기 (저장하지 않음) */
+export async function adminPreviewTracking(formData: FormData): Promise<ActionResult<TrackingMatch[]>> {
+  return runAction(async () => {
+    const actor = await admin();
+    const file = formData.get("file");
+    if (!(file instanceof File) || file.size === 0) throw new ValidationError("파일을 골라 주세요.");
+    if (file.size > MAX_SHEET_BYTES) throw new ValidationError("파일이 너무 큽니다. (최대 950KB) 송장번호·받는 분·전화번호 열만 남겨 저장해 주세요.");
+    let rows: string[][];
+    try {
+      rows = readSheet(file.name, new Uint8Array(await file.arrayBuffer()));
+      return await previewTrackingImport(actor, rows);
+    } catch (e) {
+      if (e instanceof SheetReadError || e instanceof TrackingFileError) throw new ValidationError(e.message);
+      throw e;
+    }
+  });
+}
+
+export type TrackingApplyResult = { orderNumber: string | null; ok: boolean; shipped: boolean; error?: string; mailedTo?: string; mailError?: string }[];
+
+/** 송장번호 저장 (+ 출고 완료, 출고 안내 메일) */
+export async function adminApplyTracking(items: { orderId: string; trackingNumber: string }[], opts: { markShipped: boolean; sendEmail: boolean }): Promise<ActionResult<TrackingApplyResult>> {
+  return runAction(async () => {
+    const actor = await admin();
+    const results = await applyTrackingNumbers(actor, items, { markShipped: opts.markShipped });
+    const out: TrackingApplyResult = [];
+    for (const r of results) {
+      const mail = opts.sendEmail && r.shipped ? await trySend(() => sendOrderEmail(actor, r.orderId, "shipped")) : {};
+      out.push({ orderNumber: r.orderNumber, ok: r.ok, shipped: r.shipped, error: r.error, ...mail });
+    }
+    revalidatePath("/admin", "layout");
+    revalidatePath("/mypage", "layout");
+    return out;
   });
 }
 

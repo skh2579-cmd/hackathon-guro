@@ -116,6 +116,30 @@ test.describe("관리자", () => {
     await expect(page.getByText(/주문 확정 → 인쇄 작업 중/)).toBeVisible();
     await expectNoOverflow(page);
 
+    // 택배 접수 엑셀 → 송장번호 일괄 입력 (배송지는 DB 로 넣음 — 주소 검색 팝업은 외부 서비스)
+    await db(`update orders set recipient_name=$2, recipient_phone='010-3333-4444', postal_code='02719', address='서울 성북구 정릉로 307', address_detail='B201호' where order_number=$1`, [orderNumber, custName]);
+    await page.goto("/admin/orders");
+    await expect(page.getByRole("link", { name: "엑셀 내려받기" })).toBeVisible();
+    const xlsx = await page.request.get("/api/admin/shipping-export");
+    expect(xlsx.status()).toBe(200);
+    expect(xlsx.headers()["content-type"]).toContain("spreadsheetml");
+    const xlsxBody = await xlsx.body();
+    expect(xlsxBody.subarray(0, 2).toString()).toBe("PK"); // ZIP(.xlsx)
+    expect(xlsxBody.includes(Buffer.from(orderNumber))).toBe(true);
+    expect(xlsxBody.includes(Buffer.from("02719"))).toBe(true);
+
+    const tracking = `4009${Date.now().toString().slice(-8)}`;
+    await page.getByRole("link", { name: "송장번호 일괄 입력" }).click();
+    await page.locator("#ti-file").setInputFiles({ name: "logen.csv", mimeType: "text/csv", buffer: Buffer.from(`운송장번호,수하인명,고객주문번호\n${tracking},${custName},${orderNumber}\n`) });
+    await page.getByRole("button", { name: "미리보기" }).click();
+    await expect(page.getByText("입력할 송장 1건")).toBeVisible();
+    await page.locator("#ti-ship").uncheck(); // 상태는 그대로 (아래에서 '인쇄 작업 중' 확인)
+    page.once("dialog", (d) => d.accept());
+    await page.getByRole("button", { name: "송장번호 1건 입력" }).click();
+    await expect(page.getByText("송장번호 1건 입력 완료")).toBeVisible();
+    const [saved] = await db<{ tracking_number: string; order_status: string }>(`select tracking_number, order_status from orders where order_number=$1`, [orderNumber]);
+    expect(saved).toEqual({ tracking_number: tracking, order_status: "printing" });
+
     // 문의 처리 → 담당자
     await page.goto("/admin/inquiries?status=new");
     await page.getByRole("link", { name: subject }).filter({ visible: true }).click();
@@ -151,6 +175,7 @@ test.describe("관리자", () => {
     const order = page.locator("li", { hasText: orderNumber });
     await expect(order).toContainText("인쇄 작업 중");
     await expect(order).toContainText("300,000원");
+    await expect(order.getByRole("link", { name: /배송 조회/ })).toBeVisible();
     await page.goto("/mypage/quotes");
     await expect(page.locator("li", { hasText: quoteNumber })).toContainText("주문 전환");
     await page.goto("/mypage/inquiries");

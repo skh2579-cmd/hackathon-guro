@@ -12,6 +12,7 @@ import { nextNumber } from "./sequences";
 import { customerEmail, sendCustomerMail } from "./customer-mail";
 import { loadSiteSettings } from "./settings";
 import { siteUrl } from "@/lib/site-url";
+import { matchTracking, type TrackingMatch } from "@/lib/tracking-match";
 import { formatAddress, hasShippingAddress, parseShipping, type ShippingInput } from "@/lib/validations/shipping";
 import { formatDay, formatKRW } from "@/lib/utils/format";
 
@@ -509,4 +510,65 @@ export async function listShippingExport(actor: Actor, opts: { status?: OrderSta
     o.customer.companyName ?? o.customer.contactName,
   ]);
   return { rows, missing, orderIds: ready.map((o) => o.id) };
+}
+
+// ---- 송장번호 일괄 입력 (택배사 결과 파일) ----
+
+/** 결과 파일 줄들을 주문에 연결한 미리보기 (관리자). 저장하지 않는다 */
+export async function previewTrackingImport(actor: Actor, rows: string[][]): Promise<TrackingMatch[]> {
+  requireAdmin(actor);
+  const candidates = await getDb().order.findMany({
+    where: { deliveryMethod: "parcel", orderStatus: { not: "cancelled" } },
+    select: { id: true, orderNumber: true, recipientName: true, recipientPhone: true, trackingNumber: true },
+  });
+  return matchTracking(rows, candidates);
+}
+
+/**
+ * 송장번호 일괄 저장 (관리자). markShipped 이면 출고 전 주문을 '출고 완료'로 바꾼다.
+ * 주문마다 따로 저장 — 한 건이 실패해도 나머지는 진행하고 결과를 돌려준다.
+ */
+export async function applyTrackingNumbers(actor: Actor, items: { orderId: string; trackingNumber: string }[], opts: { markShipped: boolean }) {
+  requireAdmin(actor);
+  if (items.length > 500) throw new ValidationError("한 번에 500건까지 입력할 수 있습니다.");
+  const results: { orderId: string; orderNumber: string | null; ok: boolean; shipped: boolean; error?: string }[] = [];
+  for (const item of items) {
+    const trackingNumber = optionalText(item.trackingNumber, 50)?.replace(/\s/g, "");
+    try {
+      if (!trackingNumber) throw new ValidationError("송장번호가 비어 있습니다.");
+      const shipped = await getDb().$transaction(async (tx) => {
+        const current = await tx.order.findUnique({ where: { id: item.orderId } });
+        if (!current) throw new NotFoundError();
+        if (current.deliveryMethod !== "parcel" || current.orderStatus === "cancelled") throw new ValidationError("택배 주문이 아니거나 취소된 주문입니다.");
+        const ship = opts.markShipped && current.orderStatus !== "shipped";
+        await tx.order.update({
+          where: { id: current.id },
+          data: {
+            trackingNumber,
+            ...(ship
+              ? {
+                  orderStatus: "shipped" as const,
+                  completedAt: new Date(),
+                  statusLogs: { create: { previousStatus: current.orderStatus, newStatus: "shipped" as const, changedById: actor?.userId ?? null, memo: `송장 일괄 입력 ${trackingNumber}` } },
+                }
+              : {}),
+          },
+        });
+        await logActivity(tx, actor, {
+          action: "order.tracking_import",
+          targetType: "order",
+          targetId: current.id,
+          summary: `${current.orderNumber}: 송장번호 ${trackingNumber} (일괄 입력)${ship ? `, 상태 ${ORDER_STATUS_LABELS[current.orderStatus]} → ${ORDER_STATUS_LABELS.shipped}` : ""}`,
+        });
+        return ship;
+      });
+      results.push({ orderId: item.orderId, orderNumber: null, ok: true, shipped });
+    } catch (e) {
+      if (!(e instanceof ValidationError || e instanceof NotFoundError)) throw e;
+      results.push({ orderId: item.orderId, orderNumber: null, ok: false, shipped: false, error: e instanceof NotFoundError ? "주문을 찾을 수 없습니다." : e.message });
+    }
+  }
+  // 화면 표시용 주문번호
+  const numbers = new Map((await getDb().order.findMany({ where: { id: { in: items.map((i) => i.orderId) } }, select: { id: true, orderNumber: true } })).map((o) => [o.id, o.orderNumber]));
+  return results.map((r) => ({ ...r, orderNumber: numbers.get(r.orderId) ?? null }));
 }

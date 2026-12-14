@@ -5,7 +5,7 @@ import { AuthorizationError, NotFoundError, type Actor } from "@/lib/auth/actor"
 import { getDb } from "@/lib/prisma";
 import { ValidationError } from "@/lib/validations/common";
 import { createQuote, getQuote, listAllQuotes, listMyQuotes, updateQuote, type QuoteInput } from "./quotes";
-import { convertQuoteToOrder, getOrder, isPaymentOverdue, listMyOrders, paymentDueDate, sendOrderEmail, submitMyPaymentInfo, listShippingExport, SHIPPING_EXPORT_COLUMNS, submitMyShipping, updateOrderPayment, updateOrderShipping, updateOrderStatus } from "./orders";
+import { applyTrackingNumbers, convertQuoteToOrder, getOrder, isPaymentOverdue, previewTrackingImport, listMyOrders, paymentDueDate, sendOrderEmail, submitMyPaymentInfo, listShippingExport, SHIPPING_EXPORT_COLUMNS, submitMyShipping, updateOrderPayment, updateOrderShipping, updateOrderStatus } from "./orders";
 import { getDesign, listMyDesigns, saveDesign, type DesignInput } from "./designs";
 import { createInquiry, listAllInquiries, listMyInquiries } from "./inquiries";
 import { createPortfolio, loadPublicPortfolio } from "./portfolio";
@@ -421,6 +421,42 @@ describe.skipIf(skip)("DB 서비스 · 권한", () => {
       const summaries = (await listActivity(admin, { targetType: "order", targetId: order.id })).map((l) => l.summary);
       expect(summaries.some((s) => s.includes("고객이 배송지 입력"))).toBe(true);
       expect(summaries.some((s) => s.includes("송장번호 123-4567-8901"))).toBe(true);
+    });
+
+    it("송장번호 일괄 입력: 미리보기 후 저장하면 출고 완료까지 (관리자만)", async () => {
+      const quote = await createQuote(bob, quoteInput({ contactName: "밥", shipping: { deliveryMethod: "parcel", ...address, recipientName: "박일괄", recipientPhone: "010-7777-8888" } }));
+      await updateQuote(admin, quote.id, { status: "approved", quotedAmount: 20000 });
+      const order = await convertQuoteToOrder(admin, quote.id);
+
+      const file = [
+        ["운송장번호", "수하인명", "수하인전화"],
+        ["400111222333", "박일괄", "01077778888"], // 이름+전화로 연결
+        ["400111222334", "모르는분", "01000000000"],
+      ];
+      await expect(previewTrackingImport(bob, file)).rejects.toBeInstanceOf(AuthorizationError);
+      const preview = await previewTrackingImport(admin, file);
+      expect(preview.map((m) => [m.result, m.orderNumber])).toEqual([
+        ["matched", order.orderNumber],
+        ["skip", null],
+      ]);
+
+      const items = [{ orderId: order.id, trackingNumber: "400111222333" }];
+      await expect(applyTrackingNumbers(bob, items, { markShipped: true })).rejects.toBeInstanceOf(AuthorizationError);
+      const [result] = await applyTrackingNumbers(admin, items, { markShipped: true });
+      expect(result).toMatchObject({ orderNumber: order.orderNumber, ok: true, shipped: true });
+      const saved = await getOrder(admin, order.id);
+      expect(saved).toMatchObject({ trackingNumber: "400111222333", orderStatus: "shipped" });
+      expect(saved.completedAt).toBeInstanceOf(Date);
+      expect(saved.statusLogs.at(-1)).toMatchObject({ previousStatus: "confirmed", newStatus: "shipped", changedById: admin.userId });
+
+      // 다시 넣어도 상태는 그대로(이미 출고), 없는 주문은 실패로 알려줌
+      const again = await applyTrackingNumbers(admin, [...items, { orderId: "00000000-0000-0000-0000-000000000000", trackingNumber: "1" }], { markShipped: true });
+      expect(again.map((r) => [r.ok, r.shipped])).toEqual([
+        [true, false],
+        [false, false],
+      ]);
+      // 다시 미리보기하면 이미 같은 번호
+      expect((await previewTrackingImport(admin, file))[0].result).toBe("same");
     });
   });
 });

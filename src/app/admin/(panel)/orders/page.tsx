@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { OrderStatusBadge, PaymentStatusBadge, toOptions } from "@/components/admin/status";
 import { AdminSkeleton, AdminTitle, FilterTabs, Pagination, RowLink, SearchBox, Table, Td, toSearch } from "@/components/admin/ui";
@@ -34,13 +35,18 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
           <strong>{ship.rows.length}건</strong>
         </span>
         {ship.missing.length > 0 && <span className="text-xs text-red-700">배송지 없는 {ship.missing.length}건 제외 ({ship.missing.slice(0, 5).join(", ")}{ship.missing.length > 5 ? " 외" : ""})</span>}
-        {ship.rows.length > 0 ? (
-          <a href={exportHref} className="ml-auto inline-flex h-9 items-center bg-primary px-4 text-xs font-medium text-secondary hover:opacity-80">
-            엑셀 내려받기
-          </a>
-        ) : (
-          <span className="ml-auto text-xs text-sub">내려받을 주문이 없습니다</span>
-        )}
+        <span className="ml-auto flex items-center gap-2">
+          {ship.rows.length > 0 ? (
+            <a href={exportHref} className="inline-flex h-9 items-center bg-primary px-4 text-xs font-medium text-secondary hover:opacity-80">
+              엑셀 내려받기
+            </a>
+          ) : (
+            <span className="text-xs text-sub">내려받을 주문이 없습니다</span>
+          )}
+          <Link href="/admin/orders/tracking" className="inline-flex h-9 items-center border border-primary px-4 text-xs font-medium text-primary hover:bg-primary hover:text-secondary">
+            송장번호 일괄 입력
+          </Link>
+        </span>
       </div>
       <Table head={["주문번호", "주문일", "고객", "작업", "수량", "주문 금액", "결제", "납기일", "상태"]} empty={result.items.length === 0}>
         {result.items.map((o) => (
