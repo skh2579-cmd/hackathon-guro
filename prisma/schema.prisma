@@ -218,6 +218,8 @@ model QuoteRequest {
   status           QuoteStatus     @default(received)
   /// spec §7.5 상담 메모
   adminMemo        String?         @map("admin_memo")
+  /// 고객 안내 메시지 — 고객 마이페이지·견적 메일에 표시 (상담 메모와 달리 고객에게 공개)
+  customerNote     String?         @map("customer_note")
   /// spec §7.2 / §11.5 개인정보 수집 동의 시각
   privacyConsentAt DateTime        @map("privacy_consent_at")
   createdAt        DateTime        @default(now()) @map("created_at")

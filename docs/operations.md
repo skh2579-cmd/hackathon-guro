@@ -70,7 +70,7 @@ Vercel 서버 ──(4) 실제 파일 앞부분을 읽어 진짜 이미지인지
 - Supabase 대시보드 → Storage에서 파일을 직접 볼 수 있습니다.
 - **비회원 DESIGN STUDIO 저장**은 서버가 아니라 고객 브라우저(localStorage)에만 저장됩니다. 다른 기기에서는 보이지 않습니다.
 
-> ⚠️ 현재 배포 사이트에는 Storage 환경변수가 없어서 파일 업로드가 꺼져 있습니다. 대신 "이메일·카카오톡으로 보내주세요"라는 안내가 나옵니다. 4장의 `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`를 Vercel에 등록하면 켜집니다.
+> `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`가 Vercel에 없으면 파일 업로드가 꺼지고, "이메일·카카오톡으로 보내주세요"라는 안내가 대신 나옵니다. (2026-12-14 Vercel에 등록 완료)
 
 ## 4. 비용: 돈을 안 내고 쓸 수 있나?
 
@@ -94,7 +94,7 @@ Vercel 서버 ──(4) 실제 파일 앞부분을 읽어 진짜 이미지인지
 
 1. **Vercel**: 프로젝트 → Settings → Environment Variables
    - 배포 중인 사이트가 쓰는 값이 여기 있습니다. "Sensitive"로 표시된 값은 다시 볼 수 없습니다.
-   - 터미널에서 `npx vercel login` → `npx vercel link` → `npx vercel env pull .env`를 실행하면 볼 수 있는 값을 `.env`로 받아옵니다.
+   - 이 프로젝트의 값은 모두 Sensitive(Secret)라서 `vercel env pull`로 받아와도 `[SENSITIVE]`로만 나옵니다. **`.env` 원본은 비밀번호 관리자 등 본인만 보는 곳에 따로 보관하세요.**
 2. **Supabase 대시보드**
    - `DATABASE_URL`, `DIRECT_URL`: 상단 **Connect** 버튼 → ORMs → Prisma에서 복사합니다. 비밀번호 부분은 DB 비밀번호입니다.
      - DB 비밀번호를 모르면 Project Settings → Database → **Reset database password**로 새로 만드세요.
@@ -120,14 +120,23 @@ npm run admin:password -- admin@example.com "새비밀번호12자이상"   # 비
 
 ## 7. 메일 알림 켜기 (선택, 무료)
 
-켜면 이렇게 동작합니다: 새 견적·문의가 들어오면 관리자에게 메일이 가고, 고객은 "비밀번호 찾기"에서 재설정 링크를 받습니다.
+켜면 이렇게 동작합니다.
+- 새 견적·문의가 들어오면 관리자에게 알림 메일이 갑니다.
+- 고객은 "비밀번호 찾기"에서 재설정 링크를 받습니다.
+- 관리자 견적 상세에서 상태를 **견적 발송**으로 두고 "저장하면서 고객에게 견적 메일 보내기"를 체크하면, 견적 금액과 **고객 안내 메시지**가 담긴 메일이 고객에게 갑니다. (고객 안내 메시지는 회원 마이페이지에도 보입니다. 상담 메모는 관리자만 봅니다.)
 
 1. https://resend.com 가입 → API Keys → 키 발급
 2. Vercel Environment Variables에 추가하고 **Redeploy**
    - `RESEND_API_KEY` = 발급한 키
    - `MAIL_FROM` = `TWO&ART <onboarding@resend.dev>` (도메인 인증 전 테스트용. 이 상태에서는 Resend 가입 이메일로만 발송됨)
-   - `ADMIN_NOTIFY_EMAIL` = 알림 받을 주소 (쉼표로 여러 개)
-3. 고객에게도 보내려면 도메인을 구입한 뒤 Resend → Domains에서 인증하고, `MAIL_FROM`을 `TWO&ART <no-reply@내도메인>`으로 바꿉니다.
+   - `ADMIN_NOTIFY_EMAIL` = 알림 받을 주소 (쉼표로 여러 개). **도메인 인증 전에는 Resend 가입 메일이어야 합니다.**
+3. 고객에게도 보내려면 (견적 메일·비밀번호 재설정) 도메인이 필요합니다. 코드는 이미 준비되어 있어 아래만 하면 됩니다.
+   1. 도메인 구입 (예: twonart.com)
+   2. Resend → Domains → Add Domain → 안내되는 DNS 레코드(TXT·MX)를 도메인 구입처 DNS 설정에 추가 → Verified 확인
+   3. Vercel에서 `MAIL_FROM`을 `TWO&ART <no-reply@내도메인>`으로 바꾸고 (`.env`도 같이) **Redeploy**
+   4. 도메인 인증 후에는 `ADMIN_NOTIFY_EMAIL`을 아무 주소로 바꿔도 됩니다.
+
+도메인 인증 전에 견적 메일을 보내면, 견적은 저장되고 "메일 도메인 인증 전이라 고객에게 보낼 수 없습니다"라는 안내가 뜹니다.
 
 설정하지 않으면 메일 기능은 꺼진 채로 정상 동작합니다. 비밀번호 찾기는 연락처 안내로 대체됩니다.
 

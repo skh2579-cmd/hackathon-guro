@@ -8,7 +8,7 @@ import { PRINT_SIDE_LABELS } from "@/constants/statuses";
 import { requireAdminPage } from "@/lib/auth/guard";
 import { formatBytes, formatDateTime, formatDay } from "@/lib/utils/format";
 import { listActivity } from "@/services/activity";
-import { getQuoteForAdmin } from "@/services/quotes";
+import { getQuoteForAdmin, quoteRecipient } from "@/services/quotes";
 import { ActivityList } from "@/components/admin/ActivityList";
 
 export const metadata: Metadata = { title: "견적 상세" };
@@ -81,7 +81,15 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
             />
           </Panel>
           <Panel title="견적 처리">
-            <QuoteAdminForm id={q.id} status={q.status} quotedAmount={q.quotedAmount} adminMemo={q.adminMemo} locked={q.status === "converted"} />
+            <QuoteAdminForm
+              id={q.id}
+              status={q.status}
+              quotedAmount={q.quotedAmount}
+              adminMemo={q.adminMemo}
+              customerNote={q.customerNote}
+              recipient={quoteRecipient(q)}
+              locked={q.status === "converted"}
+            />
           </Panel>
           <Panel title="주문 전환">
             {q.order ? (

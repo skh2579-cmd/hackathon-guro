@@ -38,6 +38,12 @@ async function Content() {
             <Info label="첨부 파일">{q._count.attachments}개</Info>
             <Info label="주문">{q.order?.orderNumber ?? "-"}</Info>
           </dl>
+          {q.customerNote && (
+            <div className="mt-5 border-t border-primary/10 pt-4">
+              <p className="mb-1.5 text-xs text-sub">안내 사항</p>
+              <p className="whitespace-pre-line text-sm leading-relaxed text-primary">{q.customerNote}</p>
+            </div>
+          )}
         </li>
       ))}
     </ul>

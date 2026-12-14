@@ -29,7 +29,7 @@ function useAction() {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [msg, setMsg] = useState<Msg>(null);
-  const run = async <T,>(fn: () => Promise<ActionResult<T>>, success: string | ((data: T) => string)) => {
+  const run = async <T,>(fn: () => Promise<ActionResult<T>>, success: string | ((data: T) => string | NonNullable<Msg>)) => {
     setPending(true);
     setMsg(null);
     const res = await fn();
@@ -38,7 +38,8 @@ function useAction() {
       setMsg({ type: "error", text: res.error });
       return null;
     }
-    setMsg({ type: "success", text: typeof success === "function" ? success(res.data) : success });
+    const out = typeof success === "function" ? success(res.data) : success;
+    setMsg(typeof out === "string" ? { type: "success", text: out } : out);
     router.refresh();
     return res.data;
   };
@@ -62,21 +63,58 @@ const dayValue = (d: string | Date | null | undefined) => (d ? new Date(d).toISO
 
 // ───────── 견적 ─────────
 
-export function QuoteAdminForm({ id, status, quotedAmount, adminMemo, locked }: { id: string; status: QuoteStatus; quotedAmount: number | null; adminMemo: string | null; locked: boolean }) {
-  const [form, setForm] = useState({ status, quotedAmount: quotedAmount?.toString() ?? "", adminMemo: adminMemo ?? "" });
+export function QuoteAdminForm({
+  id,
+  status,
+  quotedAmount,
+  adminMemo,
+  customerNote,
+  recipient,
+  locked,
+}: {
+  id: string;
+  status: QuoteStatus;
+  quotedAmount: number | null;
+  adminMemo: string | null;
+  customerNote: string | null;
+  /** 견적 메일 받는 고객 주소 (없으면 null) */
+  recipient: string | null;
+  locked: boolean;
+}) {
+  const [form, setForm] = useState({ status, quotedAmount: quotedAmount?.toString() ?? "", adminMemo: adminMemo ?? "", customerNote: customerNote ?? "", sendEmail: false });
   const { pending, msg, run } = useAction();
   if (locked) return <p className="text-sm text-sub">주문으로 전환된 견적은 수정할 수 없습니다.</p>;
+  const canEmail = form.status === "sent" && recipient !== null;
   return (
     <form
       className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
-        void run(() => adminUpdateQuote(id, form), "저장했습니다.");
+        const sendEmail = canEmail && form.sendEmail;
+        void run(
+          () => adminUpdateQuote(id, { ...form, sendEmail }),
+          (d) =>
+            d.mailError
+              ? { type: "error", text: `저장했습니다. 다만 견적 메일은 보내지 못했습니다 — ${d.mailError}` }
+              : d.mailedTo
+                ? `저장했고, ${d.mailedTo} 로 견적 메일을 보냈습니다.`
+                : "저장했습니다.",
+        ).then((d) => {
+          if (d?.mailedTo) setForm((f) => ({ ...f, sendEmail: false }));
+        });
       }}
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="견적 상태" htmlFor="aq-status">
-          <Select id="aq-status" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as QuoteStatus })}>
+          <Select
+            id="aq-status"
+            value={form.status}
+            onChange={(e) => {
+              const next = e.target.value as QuoteStatus;
+              // 처음 '견적 발송'으로 바꿀 때는 메일 보내기를 기본으로 켠다
+              setForm({ ...form, status: next, sendEmail: next === "sent" && status !== "sent" });
+            }}
+          >
             {Object.entries(QUOTE_STATUS_LABELS)
               .filter(([v]) => v !== "converted")
               .map(([v, l]) => (
@@ -86,16 +124,31 @@ export function QuoteAdminForm({ id, status, quotedAmount, adminMemo, locked }: 
               ))}
           </Select>
         </Field>
-        <Field label="견적 금액 (원)" htmlFor="aq-amount" hint="부가세 포함 여부는 상담 메모에 기록하세요.">
+        <Field label="견적 금액 (원)" htmlFor="aq-amount" hint="부가세 포함 여부는 고객 안내 메시지에 적어 주세요.">
           <TextInput id="aq-amount" inputMode="numeric" placeholder="예: 300000" value={form.quotedAmount} onChange={(e) => setForm({ ...form, quotedAmount: e.target.value })} />
         </Field>
       </div>
-      <Field label="상담 메모" htmlFor="aq-memo">
+      <Field label="고객 안내 메시지" htmlFor="aq-note" hint="고객 마이페이지와 견적 메일에 그대로 보입니다. 예: 부가세 별도, 제작 기간 3일">
+        <TextArea id="aq-note" value={form.customerNote} onChange={(e) => setForm({ ...form, customerNote: e.target.value })} maxLength={2000} />
+      </Field>
+      <Field label="상담 메모 (내부용)" htmlFor="aq-memo" hint="관리자만 볼 수 있습니다.">
         <TextArea id="aq-memo" value={form.adminMemo} onChange={(e) => setForm({ ...form, adminMemo: e.target.value })} maxLength={5000} />
       </Field>
+      {form.status === "sent" &&
+        (recipient ? (
+          <label htmlFor="aq-send" className="flex cursor-pointer items-start gap-2.5 text-sm text-primary">
+            <input id="aq-send" type="checkbox" checked={form.sendEmail} onChange={(e) => setForm({ ...form, sendEmail: e.target.checked })} className="mt-0.5 h-4 w-4 accent-[#22211e]" />
+            <span>
+              저장하면서 고객에게 견적 메일 보내기
+              <span className="block text-xs text-sub">받는 사람: {recipient} · 견적 금액과 고객 안내 메시지가 담깁니다.</span>
+            </span>
+          </label>
+        ) : (
+          <p className="text-xs text-sub">고객 이메일이 없어 견적 메일을 보낼 수 없습니다. 전화·문자로 안내해 주세요.</p>
+        ))}
       {msg && <FormMessage type={msg.type}>{msg.text}</FormMessage>}
       <div>
-        <Btn pending={pending}>저장</Btn>
+        <Btn pending={pending}>{canEmail && form.sendEmail ? "저장하고 메일 보내기" : "저장"}</Btn>
       </div>
     </form>
   );

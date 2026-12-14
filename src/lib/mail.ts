@@ -36,8 +36,18 @@ export async function sendMail(message: MailMessage): Promise<boolean> {
     cache: "no-store",
     signal: AbortSignal.timeout(10_000),
   });
-  if (!res.ok) throw new Error(`메일 발송 실패 (${res.status}): ${(await res.text()).slice(0, 200)}`);
+  if (!res.ok) throw new MailError(res.status, (await res.text()).slice(0, 200));
   return true;
+}
+
+/** Resend 가 발송을 거부했을 때. 403 = 도메인 인증 전(가입 메일로만 발송 가능) 또는 발신 주소 문제 */
+export class MailError extends Error {
+  constructor(
+    readonly status: number,
+    detail: string,
+  ) {
+    super(`메일 발송 실패 (${status}): ${detail}`);
+  }
 }
 
 /** 알림 메일 — 실패해도 예외를 던지지 않는다 (접수 자체는 이미 DB 에 저장됨) */

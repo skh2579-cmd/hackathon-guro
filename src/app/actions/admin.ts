@@ -22,7 +22,7 @@ import {
   updatePortfolio,
   type PortfolioInput,
 } from "@/services/portfolio";
-import { updateQuote } from "@/services/quotes";
+import { sendQuoteEmail, updateQuote } from "@/services/quotes";
 import { SETTINGS_TAG, updateSiteSettings } from "@/services/settings";
 import type { ContactInfo } from "@/constants/contact";
 
@@ -47,11 +47,29 @@ function parseAmount(value: string | number | null | undefined): number | null {
 
 // ---- 견적 ----
 
-export async function adminUpdateQuote(id: string, input: { status: QuoteStatus; quotedAmount: string; adminMemo: string }): Promise<ActionResult> {
+/**
+ * 견적 저장. sendEmail 이면 저장 후 고객에게 견적 메일을 보낸다.
+ * 메일이 실패해도 저장은 유지되며, 실패 사유는 mailError 로 따로 돌려준다.
+ */
+export async function adminUpdateQuote(
+  id: string,
+  input: { status: QuoteStatus; quotedAmount: string; adminMemo: string; customerNote: string; sendEmail: boolean },
+): Promise<ActionResult<{ mailedTo?: string; mailError?: string }>> {
   return runAction(async () => {
-    await updateQuote(await admin(), id, { status: input.status, quotedAmount: parseAmount(input.quotedAmount), adminMemo: input.adminMemo });
+    const actor = await admin();
+    await updateQuote(actor, id, { status: input.status, quotedAmount: parseAmount(input.quotedAmount), adminMemo: input.adminMemo, customerNote: input.customerNote });
+    let result: { mailedTo?: string; mailError?: string } = {};
+    if (input.sendEmail) {
+      try {
+        result = { mailedTo: (await sendQuoteEmail(actor, id)).to };
+      } catch (e) {
+        if (!(e instanceof ValidationError)) throw e;
+        result = { mailError: e.message };
+      }
+    }
     revalidatePath("/admin", "layout");
-    return undefined;
+    revalidatePath("/mypage/quotes");
+    return result;
   });
 }
 
