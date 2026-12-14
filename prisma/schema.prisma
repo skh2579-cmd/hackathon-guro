@@ -238,6 +238,8 @@ model QuoteRequest {
   printSize        String?         @map("print_size")
   desiredDueDate   DateTime?       @map("desired_due_date") @db.Date
   requestContent   String?         @map("request_content")
+  /// 사이즈별 수량 {"S":5,"M":10} — 있으면 quantity 는 그 합계 (2026-12-14)
+  sizeQuantities   Json?           @map("size_quantities")
   designId         String?         @map("design_id")
   design           Design?         @relation(fields: [designId], references: [id], onDelete: SetNull)
   quotedAmount     Int?            @map("quoted_amount")
@@ -330,6 +332,8 @@ model OrderItem {
   design         Design?         @relation(fields: [designId], references: [id], onDelete: SetNull)
   unitPrice      Int             @map("unit_price")
   subtotal       Int
+  /// 사이즈별 수량 {"S":5,"M":10} — 있으면 quantity 는 그 합계
+  sizeQuantities Json?           @map("size_quantities")
   createdAt      DateTime        @default(now()) @map("created_at")
 
   @@index([orderId])

@@ -12,7 +12,7 @@ import { cleanupOrphanAssets, getAssetUrl } from "@/services/assets";
 import { linkCustomerToUser, updateCustomer } from "@/services/customers";
 import { approveDesign } from "@/services/designs";
 import { updateInquiry } from "@/services/inquiries";
-import { applyTrackingNumbers, convertQuoteToOrder, previewTrackingImport, sendOrderEmail, updateOrder, updateOrderPayment, updateOrderShipping, updateOrderStatus } from "@/services/orders";
+import { applyTrackingNumbers, updateOrderItemSizes, convertQuoteToOrder, previewTrackingImport, sendOrderEmail, updateOrder, updateOrderPayment, updateOrderShipping, updateOrderStatus } from "@/services/orders";
 import { readSheet, SheetReadError } from "@/lib/sheet-read";
 import { TrackingFileError, type TrackingMatch } from "@/lib/tracking-match";
 import type { ShippingInput } from "@/lib/validations/shipping";
@@ -133,6 +133,16 @@ export async function adminUpdateOrderPayment(
     revalidatePath("/admin", "layout");
     revalidatePath("/mypage", "layout");
     return { ...mail, advanced };
+  });
+}
+
+/** 작업 항목 사이즈별 수량 (사이즈를 비우면 총 수량으로) */
+export async function adminUpdateOrderItemSizes(itemId: string, input: { sizeQuantities: Record<string, string>; quantity: string }): Promise<ActionResult> {
+  return runAction(async () => {
+    await updateOrderItemSizes(await admin(), itemId, { sizeQuantities: input.sizeQuantities, quantity: Number(input.quantity) });
+    revalidatePath("/admin", "layout");
+    revalidatePath("/mypage", "layout");
+    return undefined;
   });
 }
 

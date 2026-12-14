@@ -9,6 +9,7 @@ import { notifyAdmins } from "@/lib/mail";
 import { siteUrl } from "@/lib/site-url";
 import { createQuote } from "@/services/quotes";
 import { formatAddress, type ShippingInput } from "@/lib/validations/shipping";
+import { formatSizes } from "@/lib/sizes";
 
 const PRINT_SIDE_LABELS: Record<PrintSideOption, string> = { front: "앞면", back: "뒷면", both: "양면" };
 
@@ -19,6 +20,8 @@ export type QuoteFormInput = {
   email: string;
   clothingType: string;
   quantity: string;
+  /** 사이즈별 수량 (빈 칸 "") */
+  sizeQuantities: Record<string, string>;
   printSide: PrintSideOption;
   printSize: string;
   desiredDueDate: string;
@@ -53,6 +56,7 @@ export async function submitQuote(input: QuoteFormInput): Promise<ActionResult<{
       email: input.email,
       clothingType: input.clothingType,
       quantity: Number(input.quantity),
+      sizeQuantities: input.sizeQuantities,
       printSide: input.printSide,
       printSize: input.printSize,
       desiredDueDate: parseDate(input.desiredDueDate),
@@ -74,6 +78,7 @@ export async function submitQuote(input: QuoteFormInput): Promise<ActionResult<{
           `연락처: ${input.phone.trim()}`,
           `이메일: ${input.email.trim() || "-"}`,
           `의류: ${quote.clothingType} · ${quote.quantity}장 · ${PRINT_SIDE_LABELS[quote.printSide]}`,
+          `사이즈: ${formatSizes(quote.sizeQuantities) || "미정"}`,
           `첨부 파일: ${input.attachmentIds.length}개${quote.designId ? " · DESIGN STUDIO 디자인 연결" : ""}`,
           `받는 방법: ${quote.deliveryMethod === "pickup" ? "방문 수령" : quote.address ? `택배 · ${formatAddress(quote)}` : "택배 (배송지 미입력)"}`,
           "",

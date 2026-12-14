@@ -1,13 +1,14 @@
 import "server-only";
 import { BANK_ACCOUNT, COURIER } from "@/constants/business";
 import { DELIVERY_METHOD_LABELS, ORDER_STATUS_LABELS, PAYMENT_DUE_DAYS, PAYMENT_STATUS_LABELS, PRINT_SIDE_LABELS, RECEIPT_TYPE_LABELS } from "@/constants/statuses";
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { pageArgs, paged } from "@/lib/utils/pagination";
 import { logActivity } from "./activity";
 import type { OrderStatus, PaymentStatus, ReceiptType } from "@/generated/prisma/enums";
 import { isAdmin, NotFoundError, requireAdmin, requireUser, type Actor } from "@/lib/auth/actor";
 import { getDb } from "@/lib/prisma";
-import { optionalAmount, optionalText, requireOneOf, ValidationError } from "@/lib/validations/common";
+import { optionalAmount, optionalText, requireOneOf, requirePositiveInt, ValidationError } from "@/lib/validations/common";
+import { formatSizes, parseSizeQuantities, sizeTotal } from "@/lib/sizes";
 import { nextNumber } from "./sequences";
 import { customerEmail, sendCustomerMail } from "./customer-mail";
 import { loadSiteSettings } from "./settings";
@@ -63,6 +64,7 @@ export async function convertQuoteToOrder(
             quantity: quote.quantity,
             printSide: quote.printSide,
             designId: quote.designId,
+            sizeQuantities: quote.sizeQuantities ?? undefined,
             unitPrice: Math.round(totalAmount / quote.quantity),
             subtotal: totalAmount,
           },
@@ -338,7 +340,9 @@ export async function sendOrderEmail(actor: Actor, id: string, kind: OrderEmailK
   if (kind === "shipped" && order.orderStatus !== "shipped") throw new ValidationError("출고 완료된 주문만 출고 안내 메일을 보낼 수 있습니다.");
 
   const member = !!order.customer.userId;
-  const items = order.items.map((i) => `${i.clothingType} · ${i.quantity.toLocaleString("ko-KR")}장 · ${i.printingMethod} ${PRINT_SIDE_LABELS[i.printSide]}`);
+  const items = order.items.map(
+    (i) => `${i.clothingType} · ${i.quantity.toLocaleString("ko-KR")}장${formatSizes(i.sizeQuantities) ? ` (${formatSizes(i.sizeQuantities)})` : ""} · ${i.printingMethod} ${PRINT_SIDE_LABELS[i.printSide]}`,
+  );
   const lines = [`안녕하세요, ${order.customer.contactName}님. TWO&ART입니다.`];
   let subject: string;
   if (kind === "confirmed") {
@@ -571,4 +575,35 @@ export async function applyTrackingNumbers(actor: Actor, items: { orderId: strin
   // 화면 표시용 주문번호
   const numbers = new Map((await getDb().order.findMany({ where: { id: { in: items.map((i) => i.orderId) } }, select: { id: true, orderNumber: true } })).map((o) => [o.id, o.orderNumber]));
   return results.map((r) => ({ ...r, orderNumber: numbers.get(r.orderId) ?? null }));
+}
+
+// ---- 사이즈별 수량 (작업 항목) ----
+
+/**
+ * 작업 항목의 사이즈별 수량 수정 (관리자). 사이즈를 적으면 수량은 그 합계, 비우면 quantity 로 직접.
+ * 주문 총 수량을 다시 계산하고, 금액(소계)은 그대로 두고 단가만 다시 나눈다. 출고·취소된 주문은 바꿀 수 없다.
+ */
+export async function updateOrderItemSizes(actor: Actor, itemId: string, input: { sizeQuantities: unknown; quantity?: number }) {
+  requireAdmin(actor);
+  const sizes = parseSizeQuantities(input.sizeQuantities);
+  const quantity = requirePositiveInt(sizes ? sizeTotal(sizes) : input.quantity, "수량", 100_000);
+  return getDb().$transaction(async (tx) => {
+    const item = await tx.orderItem.findUnique({ where: { id: itemId }, include: { order: true } });
+    if (!item) throw new NotFoundError();
+    if (item.order.orderStatus === "shipped" || item.order.orderStatus === "cancelled") throw new ValidationError("출고되었거나 취소된 주문은 수량을 바꿀 수 없습니다.");
+    const before = formatSizes(item.sizeQuantities) || `${item.quantity}장`;
+    await tx.orderItem.update({
+      where: { id: itemId },
+      data: { sizeQuantities: sizes ?? Prisma.DbNull, quantity, unitPrice: Math.round(item.subtotal / quantity) },
+    });
+    const total = await tx.orderItem.aggregate({ where: { orderId: item.orderId }, _sum: { quantity: true } });
+    const order = await tx.order.update({ where: { id: item.orderId }, data: { totalQuantity: total._sum.quantity ?? quantity } });
+    await logActivity(tx, actor, {
+      action: "order.sizes",
+      targetType: "order",
+      targetId: item.orderId,
+      summary: `${item.order.orderNumber}: 수량 ${before} → ${sizes ? formatSizes(sizes) : `${quantity}장`} (총 ${quantity}장)`,
+    });
+    return order;
+  });
 }

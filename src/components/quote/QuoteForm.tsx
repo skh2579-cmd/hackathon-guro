@@ -6,6 +6,7 @@ import { submitQuote, type QuoteFormInput } from "@/app/actions/quote";
 import { Field, FormMessage, Honeypot, PrivacyConsent, Select, SubmitButton, TextArea, TextInput } from "@/components/common/form";
 import { KakaoLinkButton } from "@/components/common/KakaoButton";
 import { ShippingFields, type ShippingValue } from "@/components/common/ShippingFields";
+import { SizeQuantityInput, sizeInputTotal, type SizeInputValue } from "@/components/common/SizeQuantityInput";
 import { QUOTE_PRIVACY } from "@/constants/privacy";
 import { CLOTHING_TYPES, PRINT_SIDE_LABELS } from "@/constants/statuses";
 import { uploadFile, type UploadedAsset } from "@/lib/upload/client";
@@ -46,6 +47,8 @@ export function QuoteForm({ loggedIn, prefill, designs, initialDesignId, uploads
   });
   const [shipping, setShipping] = useState<ShippingValue>({ deliveryMethod: "parcel", recipientName: "", recipientPhone: "", postalCode: "", address: "", addressDetail: "", deliveryMemo: "" });
   const [sameAsOrderer, setSameAsOrderer] = useState(true);
+  const [sizes, setSizes] = useState<SizeInputValue>({});
+  const sizeSum = sizeInputTotal(sizes);
   const [attachments, setAttachments] = useState<UploadedAsset[]>([]);
   const [uploading, setUploading] = useState(0);
   const [consent, setConsent] = useState(false);
@@ -89,7 +92,7 @@ export function QuoteForm({ loggedIn, prefill, designs, initialDesignId, uploads
     // 받는 분이 담당자와 같으면 담당자 이름·연락처를 쓴다 (주소를 입력했을 때만)
     const shippingInput =
       shipping.deliveryMethod === "parcel" && sameAsOrderer && shipping.address ? { ...shipping, recipientName: form.contactName, recipientPhone: form.phone } : shipping;
-    const result = await submitQuote({ ...form, shipping: shippingInput, attachmentIds: attachments.map((a) => a.id), privacyConsent: consent, website });
+    const result = await submitQuote({ ...form, quantity: sizeSum > 0 ? String(sizeSum) : form.quantity, sizeQuantities: sizes, shipping: shippingInput, attachmentIds: attachments.map((a) => a.id), privacyConsent: consent, website });
     setPending(false);
     if (!result.ok) return setError(result.error);
     setDone(result.data.quoteNumber);
@@ -164,8 +167,18 @@ export function QuoteForm({ loggedIn, prefill, designs, initialDesignId, uploads
               ))}
             </Select>
           </Field>
-          <Field label="수량" htmlFor="q-qty" required hint="최소 1장">
-            <TextInput id="q-qty" type="number" inputMode="numeric" min={1} max={100000} value={form.quantity} onChange={set("quantity")} />
+          <Field label="총 수량" htmlFor="q-qty" required hint={sizeSum > 0 ? "아래 사이즈별 수량의 합계입니다." : "최소 1장 · 사이즈를 아직 모르시면 총 수량만 적어 주세요."}>
+            <TextInput
+              id="q-qty"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={100000}
+              value={sizeSum > 0 ? String(sizeSum) : form.quantity}
+              onChange={set("quantity")}
+              readOnly={sizeSum > 0}
+              className={sizeSum > 0 ? "opacity-70" : ""}
+            />
           </Field>
           <Field label="인쇄 방식" htmlFor="q-method">
             <TextInput id="q-method" value="DTG" readOnly disabled />
@@ -186,7 +199,13 @@ export function QuoteForm({ loggedIn, prefill, designs, initialDesignId, uploads
             <TextInput id="q-due" type="date" min={minDate} value={form.desiredDueDate} onChange={set("desiredDueDate")} />
           </Field>
         </div>
-        <Field label="요청사항" htmlFor="q-content" hint="의류 브랜드·색상, 사이즈별 수량 등을 적어주세요.">
+        <div className="flex flex-col gap-2">
+          <p className="text-sm font-medium text-primary">
+            사이즈별 수량 <span className="font-normal text-sub">(선택)</span>
+          </p>
+          <SizeQuantityInput idPrefix="q-size" value={sizes} onChange={setSizes} />
+        </div>
+        <Field label="요청사항" htmlFor="q-content" hint="의류 브랜드·색상 등을 적어주세요.">
           <TextArea id="q-content" value={form.requestContent} onChange={set("requestContent")} maxLength={5000} />
         </Field>
       </fieldset>

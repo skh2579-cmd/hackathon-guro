@@ -6,6 +6,7 @@ import { OrderStatusBadge, QuoteStatusBadge } from "@/components/admin/status";
 import { AdminSkeleton, AdminTitle, Detail, Panel, RowLink } from "@/components/admin/ui";
 import { PRINT_SIDE_LABELS } from "@/constants/statuses";
 import { formatAddress } from "@/lib/validations/shipping";
+import { formatSizes } from "@/lib/sizes";
 import { requireAdminPage } from "@/lib/auth/guard";
 import { formatBytes, formatDateTime, formatDay } from "@/lib/utils/format";
 import { listActivity } from "@/services/activity";
@@ -30,6 +31,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
               items={[
                 ["의류 종류", q.clothingType],
                 ["수량", `${q.quantity.toLocaleString()}장`],
+                ["사이즈", formatSizes(q.sizeQuantities) || "미정"],
                 ["인쇄 방식", q.printingMethod],
                 ["인쇄 면", PRINT_SIDE_LABELS[q.printSide]],
                 ["인쇄 크기", q.printSize ?? "-"],

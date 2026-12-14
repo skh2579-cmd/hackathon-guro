@@ -5,6 +5,7 @@ import { PRINT_SIDE_LABELS, QUOTE_STATUS_LABELS } from "@/constants/statuses";
 import { requireLogin } from "@/lib/auth/guard";
 import { getDb } from "@/lib/prisma";
 import { formatDate, formatDay, formatKRW } from "@/lib/utils/format";
+import { formatSizes } from "@/lib/sizes";
 
 export const metadata: Metadata = { title: "견적 요청 내역" };
 
@@ -31,6 +32,7 @@ async function Content() {
           <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">
             <Info label="의류 종류">{q.clothingType}</Info>
             <Info label="수량">{q.quantity.toLocaleString()}장</Info>
+            <Info label="사이즈">{formatSizes(q.sizeQuantities) || "미정"}</Info>
             <Info label="인쇄">{q.printingMethod} · {PRINT_SIDE_LABELS[q.printSide]}</Info>
             <Info label="희망 납기">{formatDay(q.desiredDueDate)}</Info>
             <Info label="견적 금액">{formatKRW(q.quotedAmount)}</Info>

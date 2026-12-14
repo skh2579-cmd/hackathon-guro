@@ -4,6 +4,7 @@ import { EmptyState, Info, ListSkeleton, MypageTitle, StatusBadge } from "@/comp
 import { PaymentInfoForm } from "@/components/mypage/PaymentInfoForm";
 import { ShippingInfoForm } from "@/components/mypage/ShippingInfoForm";
 import { formatAddress, hasShippingAddress, toShippingValue } from "@/lib/validations/shipping";
+import { formatSizes } from "@/lib/sizes";
 import { getSiteSettings } from "@/services/cached";
 import { BANK_ACCOUNT, COURIER } from "@/constants/business";
 import { ORDER_STATUS_LABELS, PAYMENT_STATUS_LABELS, PRINT_SIDE_LABELS, RECEIPT_TYPE_LABELS } from "@/constants/statuses";
@@ -50,7 +51,10 @@ async function Content() {
                 )}
                 <dl className="grid flex-1 grid-cols-2 gap-4 md:grid-cols-4">
                   <Info label="의류 종류">{item.clothingType}</Info>
-                  <Info label="수량">{item.quantity.toLocaleString()}장</Info>
+                  <Info label="수량">
+                    {item.quantity.toLocaleString()}장
+                    {formatSizes(item.sizeQuantities) && <span className="block text-xs text-sub">{formatSizes(item.sizeQuantities)}</span>}
+                  </Info>
                   <Info label="인쇄">{item.printingMethod} · {PRINT_SIDE_LABELS[item.printSide]}</Info>
                   <Info label="디자인">{preview?.number ?? "-"}</Info>
                 </dl>

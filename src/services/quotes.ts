@@ -13,6 +13,7 @@ import { MAX_QUOTE_ATTACHMENTS } from "@/lib/validations/upload-policy";
 import { nextNumber } from "./sequences";
 import { customerEmail, sendCustomerMail } from "./customer-mail";
 import { parseShipping, type ShippingInput } from "@/lib/validations/shipping";
+import { formatSizes, parseSizeQuantities, sizeTotal } from "@/lib/sizes";
 import { siteUrl } from "@/lib/site-url";
 import { formatDay, formatKRW } from "@/lib/utils/format";
 
@@ -32,6 +33,8 @@ export type QuoteInput = ContactInput & {
   attachmentIds?: string[];
   /** spec §7.2 개인정보 수집 동의 (필수) */
   privacyConsent: boolean;
+  /** 사이즈별 수량 (선택). 있으면 수량은 그 합계 */
+  sizeQuantities?: unknown;
   /** 받는 방법·배송지 (선택 — 주문 확정 후 알려줘도 됨) */
   shipping?: ShippingInput;
 };
@@ -39,9 +42,12 @@ export type QuoteInput = ContactInput & {
 /** 견적 접수 — 회원·비회원 모두 가능 (spec §8.4, §11.2) */
 export async function createQuote(actor: Actor, input: QuoteInput) {
   if (input.privacyConsent !== true) throw new ValidationError("개인정보 수집에 동의해 주세요.");
+  const sizes = parseSizeQuantities(input.sizeQuantities);
   const data = {
     clothingType: requireText(input.clothingType, "의류 종류", 50),
-    quantity: requirePositiveInt(input.quantity, "수량", 100_000),
+    // 사이즈를 적었으면 합계가 수량 (폼의 총 수량 칸보다 우선)
+    quantity: requirePositiveInt(sizes ? sizeTotal(sizes) : input.quantity, "수량", 100_000),
+    sizeQuantities: sizes ?? undefined,
     printSide: requireOneOf(input.printSide, PRINT_SIDES, "인쇄 면"),
     printSize: optionalText(input.printSize, 100),
     desiredDueDate: input.desiredDueDate ?? null,
@@ -197,6 +203,7 @@ export async function sendQuoteEmail(actor: Actor, id: string): Promise<{ to: st
     "",
     `견적 번호: ${quote.quoteNumber}`,
     `의류: ${quote.clothingType} · ${quote.quantity.toLocaleString("ko-KR")}장`,
+    ...(formatSizes(quote.sizeQuantities) ? [`사이즈: ${formatSizes(quote.sizeQuantities)}`] : []),
     `인쇄: ${quote.printingMethod} · ${PRINT_SIDE_LABELS[quote.printSide]}${quote.printSize ? ` · ${quote.printSize}` : ""}`,
     `희망 납기: ${formatDay(quote.desiredDueDate)}`,
     `견적 금액: ${formatKRW(quote.quotedAmount)}`,

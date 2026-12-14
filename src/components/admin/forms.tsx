@@ -12,6 +12,7 @@ import {
   adminUpdateCustomer,
   adminUpdateInquiry,
   adminUpdateOrder,
+  adminUpdateOrderItemSizes,
   adminUpdateOrderPayment,
   adminUpdateOrderShipping,
   adminUpdateOrderStatus,
@@ -21,6 +22,7 @@ import {
 } from "@/app/actions/admin";
 import { Field, FormMessage, Select, TextArea, TextInput } from "@/components/common/form";
 import { ShippingFields, type ShippingValue } from "@/components/common/ShippingFields";
+import { SizeQuantityInput, sizeInputTotal, toSizeInputValue, type SizeInputValue } from "@/components/common/SizeQuantityInput";
 import type { ContactInfo } from "@/constants/contact";
 import { SHIRT_COLORS } from "@/constants/design-studio";
 import { INQUIRY_STATUS_LABELS, ORDER_STATUS_LABELS, PAYMENT_STATUS_LABELS, QUOTE_STATUS_LABELS, RECEIPT_TYPE_LABELS } from "@/constants/statuses";
@@ -339,6 +341,40 @@ export function OrderInfoForm({ id, dueDate, adminMemo }: { id: string; dueDate:
         <Btn pending={pending}>저장</Btn>
       </div>
     </form>
+  );
+}
+
+// ───────── 사이즈별 수량 ─────────
+
+export function OrderItemSizeForm({ itemId, sizes, quantity, locked }: { itemId: string; sizes: Record<string, number> | null; quantity: number; locked: boolean }) {
+  const [value, setValue] = useState<SizeInputValue>(toSizeInputValue(sizes));
+  const [total, setTotal] = useState(String(quantity));
+  const { pending, msg, run } = useAction();
+  const sum = sizeInputTotal(value);
+  if (locked) return null;
+  return (
+    <details className="mt-4 border-t border-line pt-4" open={!sizes}>
+      <summary className="cursor-pointer text-sm font-medium text-primary">{sizes ? "사이즈별 수량 수정" : "사이즈별 수량 입력"}</summary>
+      <form
+        className="mt-4 flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void run(() => adminUpdateOrderItemSizes(itemId, { sizeQuantities: value, quantity: total }), "저장했습니다. 총 수량을 다시 계산했습니다.");
+        }}
+      >
+        <SizeQuantityInput idPrefix={`oi-size-${itemId.slice(0, 8)}`} value={value} onChange={setValue} />
+        {sum === 0 && (
+          <Field label="총 수량 (사이즈 미정)" htmlFor={`oi-qty-${itemId.slice(0, 8)}`}>
+            <TextInput id={`oi-qty-${itemId.slice(0, 8)}`} type="number" inputMode="numeric" min={1} value={total} onChange={(e) => setTotal(e.target.value)} className="max-w-[160px]" />
+          </Field>
+        )}
+        <p className="text-xs text-sub">금액(소계)은 그대로이고 단가만 다시 계산됩니다. 금액이 바뀌면 결제 · 증빙에서 따로 확인해 주세요.</p>
+        {msg && <FormMessage type={msg.type}>{msg.text}</FormMessage>}
+        <div>
+          <Btn pending={pending}>저장</Btn>
+        </div>
+      </form>
+    </details>
   );
 }
 

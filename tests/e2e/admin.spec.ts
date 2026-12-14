@@ -43,7 +43,13 @@ test.describe("관리자", () => {
     await page.getByRole("link", { name: "이 디자인으로 견적 문의" }).click();
     await page.locator("#q-files").setInputFiles(files.pdf);
     await expect(page.getByText("design.pdf")).toBeVisible();
-    await page.locator("#q-qty").fill("30");
+    // 사이즈별 수량 → 총 수량 자동 합계 (30장)
+    await page.locator("#q-size-S").fill("10");
+    await page.locator("#q-size-M").fill("15");
+    await page.getByRole("button", { name: "+ 아동 사이즈" }).click();
+    await page.locator("#q-size-110").fill("5");
+    await expect(page.getByTestId("q-size-total")).toHaveText("30");
+    await expect(page.locator("#q-qty")).toHaveValue("30");
     await page.locator("#q-consent").check();
     await page.getByRole("button", { name: "견적 문의 접수" }).click();
     const quoteNumber = (await page.getByTestId("quote-number").textContent())!;
@@ -75,6 +81,7 @@ test.describe("관리자", () => {
     await page.getByRole("link", { name: quoteNumber, exact: true }).filter({ visible: true }).click();
     await expect(page.getByRole("link", { name: designNumber })).toBeVisible();
     await expect(page.getByText("견적 승인만으로는 주문이 생성되지 않습니다")).toBeVisible();
+    await expect(page.getByText("S 10 · M 15 · 110(아동) 5").filter({ visible: true })).toBeVisible();
     await expectNoOverflow(page);
     // 첨부 다운로드 (서명 URL)
     // 새 창(파일 내려받기)을 여는 대신 서명 URL 을 받아 직접 요청

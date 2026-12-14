@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { DesignPreviews } from "@/components/admin/DesignPreviews";
-import { OrderInfoForm, OrderPaymentForm, OrderShippingForm, OrderStatusForm } from "@/components/admin/forms";
+import { OrderInfoForm, OrderItemSizeForm, OrderPaymentForm, OrderShippingForm, OrderStatusForm } from "@/components/admin/forms";
+import { formatSizes, readSizeQuantities } from "@/lib/sizes";
 import { COURIER } from "@/constants/business";
 import { formatAddress, hasShippingAddress, toShippingValue } from "@/lib/validations/shipping";
 import { getSiteSettings } from "@/services/cached";
@@ -85,11 +86,19 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
                     ["색상", item.shirtColor ? (SHIRT_COLORS.find((c) => c.id === item.shirtColor)?.label ?? item.shirtColor) : "-"],
                     ["인쇄", `${item.printingMethod} · ${PRINT_SIDE_LABELS[item.printSide]}`],
                     ["수량", `${item.quantity.toLocaleString()}장`],
+                    ["사이즈", formatSizes(item.sizeQuantities) || "미정"],
                     ["단가 · 소계", `${formatKRW(item.unitPrice)} · ${formatKRW(item.subtotal)}`],
                     ["디자인 ID", item.design ? <RowLink key="d" href={`/admin/designs/${item.design.id}`}>{item.design.designNumber}</RowLink> : "-"],
                   ]}
                 />
               </div>
+              <OrderItemSizeForm
+                key={`${item.quantity}-${formatSizes(item.sizeQuantities)}`}
+                itemId={item.id}
+                sizes={readSizeQuantities(item.sizeQuantities)}
+                quantity={item.quantity}
+                locked={o.orderStatus === "shipped" || o.orderStatus === "cancelled"}
+              />
             </Panel>
           ))}
           <Panel title="상태 변경 이력">

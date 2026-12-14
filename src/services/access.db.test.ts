@@ -5,7 +5,7 @@ import { AuthorizationError, NotFoundError, type Actor } from "@/lib/auth/actor"
 import { getDb } from "@/lib/prisma";
 import { ValidationError } from "@/lib/validations/common";
 import { createQuote, getQuote, listAllQuotes, listMyQuotes, updateQuote, type QuoteInput } from "./quotes";
-import { applyTrackingNumbers, convertQuoteToOrder, getOrder, isPaymentOverdue, previewTrackingImport, listMyOrders, paymentDueDate, sendOrderEmail, submitMyPaymentInfo, listShippingExport, SHIPPING_EXPORT_COLUMNS, submitMyShipping, updateOrderPayment, updateOrderShipping, updateOrderStatus } from "./orders";
+import { applyTrackingNumbers, updateOrderItemSizes, convertQuoteToOrder, getOrder, isPaymentOverdue, previewTrackingImport, listMyOrders, paymentDueDate, sendOrderEmail, submitMyPaymentInfo, listShippingExport, SHIPPING_EXPORT_COLUMNS, submitMyShipping, updateOrderPayment, updateOrderShipping, updateOrderStatus } from "./orders";
 import { getDesign, listMyDesigns, saveDesign, type DesignInput } from "./designs";
 import { createInquiry, listAllInquiries, listMyInquiries } from "./inquiries";
 import { createPortfolio, loadPublicPortfolio } from "./portfolio";
@@ -457,6 +457,41 @@ describe.skipIf(skip)("DB 서비스 · 권한", () => {
       ]);
       // 다시 미리보기하면 이미 같은 번호
       expect((await previewTrackingImport(admin, file))[0].result).toBe("same");
+    });
+  });
+
+  describe("사이즈별 수량", () => {
+    it("견적의 사이즈 합계가 수량, 주문으로 넘어가고 관리자가 수정하면 총 수량·단가 재계산", async () => {
+      // 폼의 총 수량(999)보다 사이즈 합계가 우선
+      const quote = await createQuote(bob, quoteInput({ contactName: "밥", quantity: 999, sizeQuantities: { S: "5", M: "10", L: "", "110": "3" } }));
+      expect(quote.quantity).toBe(18);
+      expect(quote.sizeQuantities).toEqual({ S: 5, M: 10, "110": 3 });
+      await expect(createQuote(bob, quoteInput({ sizeQuantities: { XXXXL: 1 } }))).rejects.toBeInstanceOf(ValidationError);
+
+      await updateQuote(admin, quote.id, { status: "approved", quotedAmount: 180000 });
+      const order = await convertQuoteToOrder(admin, quote.id);
+      const [item] = (await getOrder(admin, order.id)).items;
+      expect(item).toMatchObject({ quantity: 18, sizeQuantities: { S: 5, M: 10, "110": 3 }, unitPrice: 10000, subtotal: 180000 });
+
+      // 상담 후 사이즈 변경 → 총 수량 20, 소계 그대로, 단가 9,000
+      await expect(updateOrderItemSizes(bob, item.id, { sizeQuantities: { S: 20 } })).rejects.toBeInstanceOf(AuthorizationError);
+      const updated = await updateOrderItemSizes(admin, item.id, { sizeQuantities: { S: "8", M: "12" } });
+      expect(updated.totalQuantity).toBe(20);
+      const [after] = (await getOrder(admin, order.id)).items;
+      expect(after).toMatchObject({ quantity: 20, sizeQuantities: { S: 8, M: 12 }, unitPrice: 9000, subtotal: 180000 });
+
+      // 사이즈를 비우면 총 수량으로 (사이즈 미정)
+      await updateOrderItemSizes(admin, item.id, { sizeQuantities: {}, quantity: 25 });
+      const [cleared] = (await getOrder(admin, order.id)).items;
+      expect(cleared).toMatchObject({ quantity: 25, sizeQuantities: null });
+      await expect(updateOrderItemSizes(admin, item.id, { sizeQuantities: {} })).rejects.toBeInstanceOf(ValidationError);
+
+      const summaries = (await listActivity(admin, { targetType: "order", targetId: order.id })).map((l) => l.summary);
+      expect(summaries.some((s) => s.includes("수량 S 5 · M 10 · 110(아동) 3 → S 8 · M 12 (총 20장)"))).toBe(true);
+
+      // 출고 후에는 수정 불가
+      await updateOrderStatus(admin, order.id, "shipped");
+      await expect(updateOrderItemSizes(admin, item.id, { sizeQuantities: { S: 1 } })).rejects.toBeInstanceOf(ValidationError);
     });
   });
 });
